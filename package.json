@@ -1,13 +1,13 @@
 {
   "name": "@dsh-external/dsh-trusted-network-web",
-  "version": "0.1.0",
+  "version": "0.1.1-alpha.2",
   "description": "Trusted-network admission and remote settings policy for a reverse-proxied DeepSeek Harness Web profile",
   "private": true,
   "type": "module",
   "files": [
     "cordis.patch.yml",
     "patches/deepseek-harness.patch",
-    "patches/deepseek-harness.tailscale-v1.patch",
+    "patches/deepseek-harness.alpha1.patch",
     "scripts/setup.sh",
     "scripts/uninstall.sh",
     "README.md",

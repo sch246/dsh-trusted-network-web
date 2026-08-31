@@ -1,0 +1,1252 @@
+diff --git a/.agents/notes/implemented/architecture/2026-07-30-config-plane-boundaries.i18n.yaml b/.agents/notes/implemented/architecture/2026-07-30-config-plane-boundaries.i18n.yaml
+index 08e1de4e5f..03b384fe15 100644
+--- a/.agents/notes/implemented/architecture/2026-07-30-config-plane-boundaries.i18n.yaml
++++ b/.agents/notes/implemented/architecture/2026-07-30-config-plane-boundaries.i18n.yaml
+@@ -2,5 +2,5 @@
+ # side as of the last confirmed-consistent state. Both languages carry equal authority;
+ # after editing either side, bring the other along and re-record with:
+ #   pnpm run verify-translation-pairing --write .agents/notes/implemented/architecture/2026-07-30-config-plane-boundaries.md
+-2026-07-30-config-plane-boundaries.md: d7ae13f08ca5c3957a8a5c1871b0022453e9b562
+-2026-07-30-config-plane-boundaries.zh.md: e53a68f91f4d961af5a01fd7bbfb4472b4b17dfe
++2026-07-30-config-plane-boundaries.md: d10035310db5d279204bbb745378d681e109f53b
++2026-07-30-config-plane-boundaries.zh.md: 1c2257bc0177d4a88c2e8618e72fa1ac84300e37
+diff --git a/.agents/notes/implemented/architecture/2026-07-30-config-plane-boundaries.md b/.agents/notes/implemented/architecture/2026-07-30-config-plane-boundaries.md
+index d7ae13f08c..d10035310d 100644
+--- a/.agents/notes/implemented/architecture/2026-07-30-config-plane-boundaries.md
++++ b/.agents/notes/implemented/architecture/2026-07-30-config-plane-boundaries.md
+@@ -20,7 +20,7 @@ Three smaller defects sat beside them. `llm/adapters-updated` documented contain
+ 
+ ## Decision
+ 
+-**Reading configuration is as privileged as writing it.** `settings.describe`, `credentials.describe`, the model catalog, and every other Host operation require one browser session. The configuration plane still redacts secrets independently of authentication. The boundary is asserted over a real HTTP server rather than a hand-assembled request, proving that a forged loopback `Host` value never establishes identity.
++**Reading configuration is as privileged as writing it.** `settings.describe`, `credentials.describe`, the model catalog, and every other Host operation follow Connection's caller-admission policy. The configuration plane still redacts secrets independently of authentication. Settings access also requires local ownership or the explicit remote grant in [Connection authentication modes](2026-08-31-connection-authentication-modes.md); `trustedHosts` alone never grants it.
+ 
+ **The plane serves exactly the namespaces a registered model provider addresses.** `ctx.llm.listConfigurableProviders()` is the allow-list, so the product boundary is enforced rather than inferred from the installed plugin set, and a future namespace becomes web-configurable only by joining that directory. An unregistered namespace and an unexposed one answer identically (`settings-not-exposed`), so probing cannot enumerate the registry.
+ 
+@@ -40,4 +40,4 @@ Three smaller defects sat beside them. `llm/adapters-updated` documented contain
+ 
+ ## Consequences
+ 
+-A LAN client on a `trustedHosts` deployment can no longer render the settings page at all; loopback is the configuration surface. A plugin that registers a settings namespace is not web-configurable until it also registers a configurable provider — deliberate, and the reason `settings-not-exposed` names the boundary in its message. `SettingsDescriptor` gained a required `revision`, so any programmatic constructor of a descriptor-shaped value must supply it, and `settings/document-updated` is a new event any provider-side listener may now observe. Clients that ignore `expectedRevision` keep last-write-wins semantics unchanged. Deferred: the fail-closed wire describe (with the `headers` and envelope-sanitization work it carries), and a non-executable browser schema protocol.
++A LAN client on a `trustedHosts` deployment receives no settings access by default; the deployment must grant remote read-write settings separately. A plugin that registers a settings namespace is not web-configurable until it also registers a configurable provider — deliberate, and the reason `settings-not-exposed` names the boundary in its message. `SettingsDescriptor` gained a required `revision`, so any programmatic constructor of a descriptor-shaped value must supply it, and `settings/document-updated` is a new event any provider-side listener may now observe. Clients that ignore `expectedRevision` keep last-write-wins semantics unchanged. Deferred: the fail-closed wire describe (with the `headers` and envelope-sanitization work it carries), and a non-executable browser schema protocol.
+diff --git a/.agents/notes/implemented/architecture/2026-07-30-config-plane-boundaries.zh.md b/.agents/notes/implemented/architecture/2026-07-30-config-plane-boundaries.zh.md
+index e53a68f91f..1c2257bc01 100644
+--- a/.agents/notes/implemented/architecture/2026-07-30-config-plane-boundaries.zh.md
++++ b/.agents/notes/implemented/architecture/2026-07-30-config-plane-boundaries.zh.md
+@@ -20,7 +20,7 @@ Status: implemented
+ 
+ ## 决策
+ 
+-**读取配置与写入配置同样属于特权操作。**`settings.describe`、`credentials.describe`、模型目录及其他所有 Host 操作都要求同一个浏览器会话。配置面仍独立于认证对 secret 脱敏。这条边界由真实 HTTP 服务器而非手工请求来断言，证明伪造 loopback `Host` 值绝不建立身份。
++**读取配置与写入配置同样属于特权操作。**`settings.describe`、`credentials.describe`、模型目录及其他所有 Host 操作遵循 Connection 的调用方准入策略。配置面仍独立于认证对 secret 脱敏。设置访问还要求本地所有权或 [Connection 认证模式](2026-08-31-connection-authentication-modes.zh.md)中的显式远端授权；仅有 `trustedHosts` 绝不授予该权限。
+ 
+ **这个面恰好服务于已注册模型提供方所指向的那些 namespace。**`ctx.llm.listConfigurableProviders()` 就是允许列表，于是产品边界是被执行的，而不是从已安装的插件集合里推断出来的；将来的 namespace 只有加入该目录才会变得可在 Web 上配置。未注册的 namespace 与未暴露的 namespace 得到完全相同的答复（`settings-not-exposed`），因此探测无法枚举注册表。
+ 
+@@ -40,4 +40,4 @@ Status: implemented
+ 
+ ## 影响
+ 
+-`trustedHosts` 部署下的 LAN 客户端已经完全无法渲染设置页；配置表层就是回环。注册了 settings namespace 的插件，在它同时注册可配置提供方之前不会变得可在 Web 上配置——这是刻意的，也正是 `settings-not-exposed` 要在消息里点明这条边界的原因。`SettingsDescriptor` 新增了必填的 `revision`，因此以编程方式构造 descriptor 形状值的地方都必须提供它；`settings/document-updated` 是一个新事件，提供方侧的任何 listener 现在都可以观察它。忽略 `expectedRevision` 的客户端，其后写胜出的语义完全不变。延后事项：fail-closed 的协议 describe（连同它所承载的 `headers` 与信封净化工作），以及一套不含可执行代码的浏览器 schema 协议。
++`trustedHosts` 部署下的 LAN 客户端默认没有设置权限；部署必须单独授予远端读写设置权限。注册了 settings namespace 的插件，在它同时注册可配置提供方之前不会变得可在 Web 上配置——这是刻意的，也正是 `settings-not-exposed` 要在消息里点明这条边界的原因。`SettingsDescriptor` 新增了必填的 `revision`，因此以编程方式构造 descriptor 形状值的地方都必须提供它；`settings/document-updated` 是一个新事件，提供方侧的任何 listener 现在都可以观察它。忽略 `expectedRevision` 的客户端，其后写胜出的语义完全不变。延后事项：fail-closed 的协议 describe（连同它所承载的 `headers` 与信封净化工作），以及一套不含可执行代码的浏览器 schema 协议。
+diff --git a/.agents/notes/implemented/architecture/2026-08-24-browser-token-authentication.i18n.yaml b/.agents/notes/implemented/architecture/2026-08-24-browser-token-authentication.i18n.yaml
+index 88e2561815..26ede21543 100644
+--- a/.agents/notes/implemented/architecture/2026-08-24-browser-token-authentication.i18n.yaml
++++ b/.agents/notes/implemented/architecture/2026-08-24-browser-token-authentication.i18n.yaml
+@@ -2,5 +2,5 @@
+ # side as of the last confirmed-consistent state. Both languages carry equal authority;
+ # after editing either side, bring the other along and re-record with:
+ #   pnpm run verify-translation-pairing --write .agents/notes/implemented/architecture/2026-08-24-browser-token-authentication.md
+-2026-08-24-browser-token-authentication.md: cdfed1f250de6def39e386cf9fcd2e536c6c97e4
+-2026-08-24-browser-token-authentication.zh.md: 29f3a6c0a2d83ed1c17b9c0bc5988c9472741f3f
++2026-08-24-browser-token-authentication.md: 8086cfa008a8d5395ece26b7e8406b151b54a5f8
++2026-08-24-browser-token-authentication.zh.md: a674bcac812d7961839cb3dc79ee525d1c3e93ef
+diff --git a/.agents/notes/implemented/architecture/2026-08-24-browser-token-authentication.md b/.agents/notes/implemented/architecture/2026-08-24-browser-token-authentication.md
+index cdfed1f250..8086cfa008 100644
+--- a/.agents/notes/implemented/architecture/2026-08-24-browser-token-authentication.md
++++ b/.agents/notes/implemented/architecture/2026-08-24-browser-token-authentication.md
+@@ -10,7 +10,7 @@ The Web Host runs tool-capable Sessions with the current operating-system user's
+ 
+ ## Decision
+ 
+-`dsh-client-connection` authenticates the complete Host API before dispatch. Every API Proxy method, Remote unary call, generic Connection channel, and Remote WebSocket stream requires the same browser session; endpoint ownership and method names do not alter authority. The existing Host/Origin checks run first and retain their DNS-rebinding and cross-site-request role, returning 403 when they fail. A trusted Host without a valid browser session receives 401. The browser-trust rules remain owned by the [carrier-level browser trust decision](2026-07-28-api-browser-trust-boundary.md).
++In the default `browser-cookie` mode, `dsh-client-connection` authenticates the complete Host API before dispatch. Every API Proxy method, Remote unary call, generic Connection channel, and Remote WebSocket stream requires the same browser session; endpoint ownership and method names do not alter authority. The existing Host/Origin checks run first and retain their DNS-rebinding and cross-site-request role, returning 403 when they fail. A trusted Host without a valid browser session receives 401. The browser-trust rules remain owned by the [carrier-level browser trust decision](2026-07-28-api-browser-trust-boundary.md). The explicit deployment opt-out is owned by the [Connection authentication modes](2026-08-31-connection-authentication-modes.md) decision.
+ 
+ Each Host process generates a random launch token, retained by the root application context across Connection hot reloads. `dsh-web-app` prints and opens the normal root URL with that token in the query once per process. `frontend-static` asks Connection to authorize index responses: only `GET /?token=...` exchanges the process token for a cookie, then redirects to clean `/`; the token is not accepted on API paths or in an Authorization header. An obsolete token paired with a valid cookie redirects to clean `/`. Missing and invalid credentials receive one minimal 401 response. Static non-index assets remain public.
+ 
+diff --git a/.agents/notes/implemented/architecture/2026-08-24-browser-token-authentication.zh.md b/.agents/notes/implemented/architecture/2026-08-24-browser-token-authentication.zh.md
+index 29f3a6c0a2..a674bcac81 100644
+--- a/.agents/notes/implemented/architecture/2026-08-24-browser-token-authentication.zh.md
++++ b/.agents/notes/implemented/architecture/2026-08-24-browser-token-authentication.zh.md
+@@ -10,7 +10,7 @@ Web Host 以当前操作系统用户的权限运行具有工具能力的 Session
+ 
+ ## 决策
+ 
+-`dsh-client-connection` 在分发前认证完整 Host API。每个 API Proxy 方法、Remote 一元调用、通用 Connection channel 和 Remote WebSocket stream 都要求同一个浏览器会话；endpoint 所有权与方法名称不改变 authority。既有 Host/Origin 校验先执行，继续负责 DNS rebinding 和跨站请求防御，失败时返回 403。Host 可信但没有有效浏览器会话时返回 401。浏览器信任规则仍由[载体级浏览器信任决策](2026-07-28-api-browser-trust-boundary.zh.md)持有。
++在默认 `browser-cookie` 模式下，`dsh-client-connection` 在分发前认证完整 Host API。每个 API Proxy 方法、Remote 一元调用、通用 Connection channel 和 Remote WebSocket stream 都要求同一个浏览器会话；endpoint 所有权与方法名称不改变 authority。既有 Host/Origin 校验先执行，继续负责 DNS rebinding 和跨站请求防御，失败时返回 403。Host 可信但没有有效浏览器会话时返回 401。浏览器信任规则仍由[载体级浏览器信任决策](2026-07-28-api-browser-trust-boundary.zh.md)持有。显式部署退出由 [Connection 认证模式](2026-08-31-connection-authentication-modes.zh.md)决策持有。
+ 
+ 每个 Host 进程生成随机启动令牌，并由应用根 context 跨 Connection 热重载保留。`dsh-web-app` 每个进程只打印并打开一次 query 中带该令牌的普通根 URL。`frontend-static` 请求 Connection 授权 index 响应：只有 `GET /?token=...` 会把进程令牌交换为 cookie，再重定向到干净的 `/`；API 路径和 Authorization header 都不接受该令牌。过时令牌如果同时带有有效 cookie，会重定向到干净的 `/`。缺失与无效凭据得到同一份最小 401 响应。非 index 静态资产保持公开。
+ 
+diff --git a/.agents/notes/implemented/bug-fix/2026-08-06-host-backed-web-preferences.i18n.yaml b/.agents/notes/implemented/bug-fix/2026-08-06-host-backed-web-preferences.i18n.yaml
+index a0c01325bf..5e05813690 100644
+--- a/.agents/notes/implemented/bug-fix/2026-08-06-host-backed-web-preferences.i18n.yaml
++++ b/.agents/notes/implemented/bug-fix/2026-08-06-host-backed-web-preferences.i18n.yaml
+@@ -2,5 +2,5 @@
+ # side as of the last confirmed-consistent state. Both languages carry equal authority;
+ # after editing either side, bring the other along and re-record with:
+ #   pnpm run verify-translation-pairing --write .agents/notes/implemented/bug-fix/2026-08-06-host-backed-web-preferences.md
+-2026-08-06-host-backed-web-preferences.md: 83d4b87f35e2bb3710ecea60d64a8c800ce5df08
+-2026-08-06-host-backed-web-preferences.zh.md: ead4a0d27a3bf94f6ef3ffc2915ba721c8379075
++2026-08-06-host-backed-web-preferences.md: 23a1697d5963ef4c19edddafa3704accd7034994
++2026-08-06-host-backed-web-preferences.zh.md: 37a20cde27e6e7379932028530bcdb33b6ecbc27
+diff --git a/.agents/notes/implemented/bug-fix/2026-08-06-host-backed-web-preferences.md b/.agents/notes/implemented/bug-fix/2026-08-06-host-backed-web-preferences.md
+index 83d4b87f35..23a1697d59 100644
+--- a/.agents/notes/implemented/bug-fix/2026-08-06-host-backed-web-preferences.md
++++ b/.agents/notes/implemented/bug-fix/2026-08-06-host-backed-web-preferences.md
+@@ -18,7 +18,7 @@ The owning Host halves register three schemas: optional `locale.preference` (`zh
+ 
+ User changes update the live service synchronously and queue a `settings.mutate` path operation through `scope.set`. The scope serializes gestures, sends the latest known namespace revision as `expectedRevision`, records every successful revision, and lets only the latest write settlement republish live state. A rejected or failed latest write reloads Host state. Disposal rejects new work, skips queued operations, suppresses publication by the in-flight operation, and waits for that operation to settle before the plugin reaches quiescence.
+ 
+-The Client keeps Host persistence disabled on non-loopback pages, so their preferences remain process-local even though Connection authenticates the complete API. Dynamic third-party theme ids remain in-process extensions outside the built-in Host schema; removing one resets the live registry without replacing the last durable built-in preference.
++The Client follows Connection's dedicated settings-persistence decision. Non-loopback pages remain process-local by default and use Host persistence only when the deployment grants `remoteSettingsAccess: read-write`. Dynamic third-party theme ids remain in-process extensions outside the built-in Host schema; removing one resets the live registry without replacing the last durable built-in preference.
+ 
+ ## Alternatives considered
+ 
+@@ -40,4 +40,4 @@ Appearance, Language, and busy-Enter choices follow the DSH user home across rel
+ 
+ Boot may briefly show the domain default before the background read settles. A transient read failure keeps that default or the last good in-process value; reconnect retries. A write rejection can visibly restore the durable preference after the immediate local change.
+ 
+-Focused unit coverage pins schema registration, listener-before-read ordering, nonblocking activation, schema-validated section acceptance, revisioned ordered writes, stale-response containment, failure recovery, disposal quiescence, and remote memory mode. The namespace-granular scope also carries multi-field sections, so later configuration surfaces can ride the same lifecycle instead of hand-rolling describe/mutate synchronization. The keyless Web settings scenario writes all three preferences through the UI, verifies the YAML document and empty legacy storage, reloads, and boots another Host on a distinct port against the same DSH home.
++Focused unit coverage pins schema registration, listener-before-read ordering, nonblocking activation, schema-validated section acceptance, revisioned ordered writes, stale-response containment, failure recovery, disposal quiescence, and memory-mode denial. The namespace-granular scope also carries multi-field sections, so later configuration surfaces can ride the same lifecycle instead of hand-rolling describe/mutate synchronization. The keyless Web settings scenario writes all three preferences through the UI, verifies the YAML document and empty legacy storage, reloads, and boots another Host on a distinct port against the same DSH home.
+diff --git a/.agents/notes/implemented/bug-fix/2026-08-06-host-backed-web-preferences.zh.md b/.agents/notes/implemented/bug-fix/2026-08-06-host-backed-web-preferences.zh.md
+index ead4a0d27a..37a20cde27 100644
+--- a/.agents/notes/implemented/bug-fix/2026-08-06-host-backed-web-preferences.zh.md
++++ b/.agents/notes/implemented/bug-fix/2026-08-06-host-backed-web-preferences.zh.md
+@@ -18,7 +18,7 @@ Web 的 Appearance、Language 和繁忙态 Enter 偏好原本存在浏览器 `lo
+ 
+ 用户变更会同步更新实时服务，并经 `scope.set` 将一项 `settings.mutate` 路径操作排入队列。scope 会串行处理手势，以最新已知 namespace revision 作为 `expectedRevision` 发送，记录每次成功写入的 revision，并且只允许最新写入的结算结果重新发布实时状态。最新写入被拒或失败时，scope 会重新加载 Host 状态。插件释放会拒绝新工作、跳过已排队操作、抑制运行中操作发布状态，并等待该操作结算后才让插件达到完全停稳。
+ 
+-Client 在非 loopback 页面禁用 Host 持久化，因此这些页面的偏好仍只保留在进程内，尽管 Connection 认证完整 API。动态第三方主题 id 仍是内置 Host schema 之外的进程内扩展；移除其中一个会重置实时注册表，但不会替换上一个持久化的内置偏好。
++Client 遵循 Connection 的专用设置持久化决策。非 loopback 页面默认仍只保留进程内偏好；仅当部署授予 `remoteSettingsAccess: read-write` 后才使用 Host 持久化。动态第三方主题 id 仍是内置 Host schema 之外的进程内扩展；移除其中一个会重置实时注册表，但不会替换上一个持久化的内置偏好。
+ 
+ ## 曾考虑的替代方案
+ 
+@@ -40,4 +40,4 @@ Appearance、Language 和繁忙态 Enter 选择会跟随 DSH 用户 home，跨
+ 
+ 启动时可能会在后台读取结算前短暂显示领域默认值。短暂的读取失败会保留该默认值或上一个正确的进程内值；重连时会重试。写入被拒时，界面可能会在本地值立即变化后明显恢复为持久化偏好。
+ 
+-聚焦的单元测试覆盖 schema 注册、先监听后读取的顺序、非阻塞激活、经 schema 校验的分节接受、携带 revision 的有序写入、陈旧响应隔离、故障恢复、释放时完全停稳，以及远程端仅内存模式。以 namespace 为粒度的 scope 也承载多字段分节，因此后续的配置表面可以沿用同一份生命周期，而不必手搭 describe/mutate 同步。无密钥 Web settings 场景通过 UI 写入全部三项偏好，校验 YAML 文档并确认旧 `localStorage` 为空，重新加载，再使用同一个 DSH home 在不同端口上启动另一个 Host。
++聚焦的单元测试覆盖 schema 注册、先监听后读取的顺序、非阻塞激活、经 schema 校验的分节接受、携带 revision 的有序写入、陈旧响应隔离、故障恢复、释放时完全停稳，以及内存模式拒绝访问。以 namespace 为粒度的 scope 也承载多字段分节，因此后续的配置表面可以沿用同一份生命周期，而不必手搭 describe/mutate 同步。无密钥 Web settings 场景通过 UI 写入全部三项偏好，校验 YAML 文档并确认旧 `localStorage` 为空，重新加载，再使用同一个 DSH home 在不同端口上启动另一个 Host。
+diff --git a/.agents/notes/implemented/feature/2026-08-13-shared-modal-product-onboarding.i18n.yaml b/.agents/notes/implemented/feature/2026-08-13-shared-modal-product-onboarding.i18n.yaml
+index fac721984b..b626987ea8 100644
+--- a/.agents/notes/implemented/feature/2026-08-13-shared-modal-product-onboarding.i18n.yaml
++++ b/.agents/notes/implemented/feature/2026-08-13-shared-modal-product-onboarding.i18n.yaml
+@@ -2,5 +2,5 @@
+ # side as of the last confirmed-consistent state. Both languages carry equal authority;
+ # after editing either side, bring the other along and re-record with:
+ #   pnpm run verify-translation-pairing --write .agents/notes/implemented/feature/2026-08-13-shared-modal-product-onboarding.md
+-2026-08-13-shared-modal-product-onboarding.md: 9f72ee5b4e2abd8dd9ad70c819976be73f3f8116
+-2026-08-13-shared-modal-product-onboarding.zh.md: 867b23202f2e15701d72dd5e11cbe6ff2346ef11
++2026-08-13-shared-modal-product-onboarding.md: 6ed2467a1cb5ec48a6706aa18984396a733c53c8
++2026-08-13-shared-modal-product-onboarding.zh.md: eddf0cd0c3f8861567abbb209d3d3ee0bc912afa
+diff --git a/.agents/notes/implemented/feature/2026-08-13-shared-modal-product-onboarding.md b/.agents/notes/implemented/feature/2026-08-13-shared-modal-product-onboarding.md
+index 9f72ee5b4e..6ed2467a1c 100644
+--- a/.agents/notes/implemented/feature/2026-08-13-shared-modal-product-onboarding.md
++++ b/.agents/notes/implemented/feature/2026-08-13-shared-modal-product-onboarding.md
+@@ -14,7 +14,7 @@ First-run onboarding mixed two interaction models: a viewport takeover for produ
+ 
+ **Both steps share one modal component.** `OnboardingModal` wraps the existing ui-primitives `Modal`, supplies the common title and content geometry, and owns `#root` inert for exactly the visible lifetime. Escape and mask clicks do not silently complete mandatory onboarding; each step exposes only its explicit actions. A step still loading private facts returns `null`, so it paints and blocks nothing.
+ 
+-**The welcome notice reuses the existing durable field.** Its exact copy and version live in `onboarding-copy.ts`. Loopback clients compare and write `ui-onboarding.welcomeNoticeVersion` through the existing settings API, and only Continue acknowledges the current version. Non-loopback pages retain the existing process-local fallback because the Client keeps Host settings persistence disabled there. No Host schema, API-proxy allowlist, or persistence implementation changes.
++**The welcome notice reuses the existing durable field.** Its exact copy and version live in `onboarding-copy.ts`. Clients with Host settings persistence compare and write `ui-onboarding.welcomeNoticeVersion` through the existing settings API, and only Continue acknowledges the current version. Other pages retain the process-local fallback. No Host schema, API-proxy allowlist, or persistence implementation changes.
+ 
+ **The credential dialog reuses the existing editor and write boundary.** The Models join still decides whether any provider is usable. When the official DeepSeek reference is writable and missing, `ProviderEditor` renders in credential-only mode inside the shared modal. It validates the key and calls the existing `credentials.set`; it does not mutate provider settings. Save and continue waits for the write and refreshed readiness, while Configure later completes only the current coordinator pass.
+ 
+diff --git a/.agents/notes/implemented/feature/2026-08-13-shared-modal-product-onboarding.zh.md b/.agents/notes/implemented/feature/2026-08-13-shared-modal-product-onboarding.zh.md
+index 867b23202f..eddf0cd0c3 100644
+--- a/.agents/notes/implemented/feature/2026-08-13-shared-modal-product-onboarding.zh.md
++++ b/.agents/notes/implemented/feature/2026-08-13-shared-modal-product-onboarding.zh.md
+@@ -14,7 +14,7 @@ Status: implemented
+ 
+ **两个步骤共用同一个弹窗组件。** `OnboardingModal` 包装既有 ui-primitives `Modal`，提供统一的标题和内容布局，并只在可见期间持有 `#root` 的 inert 状态。Escape 和遮罩点击不会静默完成强制引导；每个步骤只暴露自己的明确操作。步骤仍在加载私有事实时返回 `null`，因此不会绘制或阻塞界面。
+ 
+-**欢迎声明复用既有持久化字段。** 完整文案与版本由 `onboarding-copy.ts` 持有。回环客户端通过既有 settings API 比较和写入 `ui-onboarding.welcomeNoticeVersion`，且只有点击「继续」才确认当前版本。非 loopback 页面继续使用既有的进程内回退，因为 Client 在那里禁用 Host settings 持久化。不改变 Host schema、API Proxy 允许列表或持久化实现。
++**欢迎声明复用既有持久化字段。** 完整文案与版本由 `onboarding-copy.ts` 持有。具备 Host 设置持久化的客户端通过既有 settings API 比较和写入 `ui-onboarding.welcomeNoticeVersion`，且只有点击「继续」才确认当前版本。其他页面继续使用进程内回退。不改变 Host schema、API Proxy 允许列表或持久化实现。
+ 
+ **凭据弹窗复用既有编辑器与写入边界。** Models 联接仍负责判断是否已有任意可用提供方。当 DeepSeek 官方引用可写但缺失时，`ProviderEditor` 以仅凭据模式渲染在共用弹窗中。它校验密钥并调用既有 `credentials.set`，不会修改提供方设置。「保存并继续」会等待写入与就绪状态刷新；「稍后配置」只完成协调器当前这一轮。
+ 
+diff --git a/docs/config-catalog.md b/docs/config-catalog.md
+index 7e4e4b6261..b882d11b70 100644
+--- a/docs/config-catalog.md
++++ b/docs/config-catalog.md
+@@ -422,14 +422,24 @@ export interface ConnectionConfig {
+    * bind. An entry that is not a bare, canonical authority fails plugin load.
+    */
+   trustedHosts?: string[]
++  /** Authentication applied after the request trust fence. Default: `browser-cookie`. */
++  authMode?: ConnectionAuthMode
++  /** Settings access granted to non-loopback browser pages. Default: `none`. */
++  remoteSettingsAccess?: ConnectionSettingsAccess
+   /** Absolute browser-session lifetime in days. Default: 30. */
+   cookieMaxAgeDays?: number
+   /** Maximum buffered JSON body for every `/api` request. Default: 300 MiB. */
+   maxRequestBodyBytes?: number
+ }
++
++/** Authentication policy applied after every request passes the browser-trust checks. */
++export type ConnectionAuthMode = 'browser-cookie' | 'none'
++
++/** Settings-document access granted to a non-local browser page. */
++export type ConnectionSettingsAccess = 'none' | 'read-write'
+ ```
+ 
+-Source: [`packages/client/connection/src/index.ts:70`](../packages/client/connection/src/index.ts)
++Source: [`packages/client/connection/src/index.ts:74`](../packages/client/connection/src/index.ts)
+ 
+ <a id="deepseek-aidsh-client-hmr"></a>
+ 
+diff --git a/docs/config-catalog.zh.md b/docs/config-catalog.zh.md
+index 2e48ea06cb..64277aa038 100644
+--- a/docs/config-catalog.zh.md
++++ b/docs/config-catalog.zh.md
+@@ -424,14 +424,19 @@ export interface ConnectionConfig {
+    * bind. An entry that is not a bare, canonical authority fails plugin load.
+    */
+   trustedHosts?: string[]
++  /** Authentication applied after the request trust fence. Default: `browser-cookie`. */
++  authMode?: ConnectionAuthMode
+   /** Absolute browser-session lifetime in days. Default: 30. */
+   cookieMaxAgeDays?: number
+   /** Maximum buffered JSON body for every `/api` request. Default: 300 MiB. */
+   maxRequestBodyBytes?: number
+ }
++
++/** Authentication policy applied after every request passes the browser-trust checks. */
++export type ConnectionAuthMode = 'browser-cookie' | 'none'
+ ```
+ 
+-来源：[`packages/client/connection/src/index.ts:55`](../packages/client/connection/src/index.ts)
++来源：[`packages/client/connection/src/index.ts:72`](../packages/client/connection/src/index.ts)
+ 
+ <a id="deepseek-aidsh-client-hmr"></a>
+ 
+diff --git a/packages/api/gateway/tests/gateway-stream.host.spec.ts b/packages/api/gateway/tests/gateway-stream.host.spec.ts
+index c769192a4b..7b197e592b 100644
+--- a/packages/api/gateway/tests/gateway-stream.host.spec.ts
++++ b/packages/api/gateway/tests/gateway-stream.host.spec.ts
+@@ -3,7 +3,11 @@ import { once } from 'node:events'
+ import { afterEach, describe, expect, it, vi } from 'vitest'
+ import WebSocket, { type RawData } from 'ws'
+ import { Context, Service, symbols } from '@deepseek-ai/cordis'
+-import { apply as applyConnection, inject as connectionInject } from '@deepseek-ai/dsh-client-connection'
++import {
++  apply as applyConnection,
++  inject as connectionInject,
++  type ConnectionConfig,
++} from '@deepseek-ai/dsh-client-connection'
+ import WebServer from '@deepseek-ai/dsh-host-webserver'
+ import { MAX_TIMER_DELAY_MS } from '@deepseek-ai/dsh-timeout'
+ import {
+@@ -987,11 +991,51 @@ describe('Typert Remote streams', () => {
+     rejected.resume()
+     ;(request as { abort(): void }).abort()
+   })
++
++  it('opens Gateway streams without a cookie when Connection authentication is disabled', async () => {
++    const { ctx } = await setup(true, {}, { authMode: 'none' })
++    const socket = new WebSocket(`ws://127.0.0.1:${String(ctx.webServer.port)}/api/remote.mux`)
++    await once(socket, 'open')
++    const frames: Record<string, unknown>[] = []
++    socket.on('message', (data) => { frames.push(JSON.parse(rawText(data)) as Record<string, unknown>) })
++
++    sendOpen(socket, 'none', 'feed/sync', { label: 'none' })
++    await vi.waitFor(() => {
++      expect(frames.filter(frame => frame.streamId === 'none')).toEqual([
++        { type: 'item', streamId: 'none', value: 'none:one' },
++        { type: 'item', streamId: 'none', value: 'none:two' },
++        { type: 'end', streamId: 'none' },
++      ])
++    })
++    socket.close()
++    await once(socket, 'close')
++  })
++
++  it.each([
++    ['Host', { host: 'untrusted.example' }],
++    ['Origin', { origin: 'http://untrusted.example' }],
++    ['Fetch Metadata', { 'sec-fetch-site': 'cross-site' }],
++  ])('keeps the %s trust rejection when Connection authentication is disabled', async (_name, headers) => {
++    const { ctx } = await setup(true, {}, { authMode: 'none' })
++    const socket = new WebSocket(
++      `ws://127.0.0.1:${String(ctx.webServer.port)}/api/remote.mux`,
++      { headers },
++    )
++    socket.on('error', () => {})
++    const responseEvent: unknown[] = await once(socket, 'unexpected-response')
++    const request = responseEvent[0]
++    const response = responseEvent[1]
++    const rejected = response as { statusCode?: number; resume(): void }
++    expect(rejected.statusCode).toBe(403)
++    rejected.resume()
++    ;(request as { abort(): void }).abort()
++  })
+ })
+ 
+ async function setup(
+   transport: boolean,
+   gatewayConfig: GatewayConfig = {},
++  connectionConfig?: ConnectionConfig,
+ ): Promise<{ readonly ctx: Context; readonly service: FeedService }> {
+   const ctx = new Context()
+   roots.push(ctx)
+@@ -1002,7 +1046,7 @@ async function setup(
+   await ctx.plugin(TypertRegistry)
+   await ctx.plugin(TypertGatewayService, gatewayConfig)
+   if (transport) {
+-    await ctx.plugin({ inject: [...connectionInject], apply: applyConnection })
++    await ctx.plugin({ inject: [...connectionInject], apply: applyConnection }, connectionConfig)
+   }
+   await ctx.plugin(FeedService)
+   ctx.typert.register({
+diff --git a/packages/api/session-controller/tests/client-apply.client.spec.ts b/packages/api/session-controller/tests/client-apply.client.spec.ts
+index 2ecaff6804..6c43c51428 100644
+--- a/packages/api/session-controller/tests/client-apply.client.spec.ts
++++ b/packages/api/session-controller/tests/client-apply.client.spec.ts
+@@ -50,6 +50,8 @@ async function mount(initialGeneration?: ConnectionGeneration): Promise<Bench> {
+   let generation = initialGeneration
+   const connection: ConnectionHandle = {
+     isLoopback: true,
++    settingsAccess: 'read-write',
++    settingsPersistence: 'host',
+     generation: {
+       getSnapshot: () => generation,
+       subscribe: (listener) => {
+diff --git a/packages/api/workspace-controller/tests/transport.client.spec.ts b/packages/api/workspace-controller/tests/transport.client.spec.ts
+index bdd01d33ea..f3f51369ec 100644
+--- a/packages/api/workspace-controller/tests/transport.client.spec.ts
++++ b/packages/api/workspace-controller/tests/transport.client.spec.ts
+@@ -198,6 +198,8 @@ async function waitFor(check: () => void): Promise<void> {
+ function provideClientServices(ctx: Context, remote: WorkspaceRemote): void {
+   const connection: ConnectionHandle = {
+     isLoopback: true,
++    settingsAccess: 'read-write',
++    settingsPersistence: 'host',
+     generation: AVAILABLE_CONNECTION.generation,
+     rpc: {
+       call: () => Promise.reject(new Error('unexpected generic RPC call')),
+diff --git a/packages/client/connection/README.i18n.yaml b/packages/client/connection/README.i18n.yaml
+index 6be2c4aa21..9f245ab018 100644
+--- a/packages/client/connection/README.i18n.yaml
++++ b/packages/client/connection/README.i18n.yaml
+@@ -2,5 +2,5 @@
+ # side as of the last confirmed-consistent state. Both languages carry equal authority;
+ # after editing either side, bring the other along and re-record with:
+ #   pnpm run verify-translation-pairing --write packages/client/connection/README.md
+-README.md: af757608aa7face6854aaf9d103654f974b51ed4
+-README.zh.md: fef7248abe1e19595b90c43a6a1b9abf0aafa88a
++README.md: 21cd0161c1a1a1d6e0a0b6c09185387aafb2fb37
++README.zh.md: 81acdf69b6cdc73bcc3e917386b9b25cb4e06b6c
+diff --git a/packages/client/connection/README.md b/packages/client/connection/README.md
+index af757608aa..21cd0161c1 100644
+--- a/packages/client/connection/README.md
++++ b/packages/client/connection/README.md
+@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
+ 
+ ## Summary
+ 
+-The package carries browser-to-Host Remote calls, exact Fetch responses, and connection generations. The Client plugin mounts `ctx.connection` with current-page loopback state, a generic RPC carrier, the active generation and its Host facts, and the registration point for one generation source. A generation becomes visible when its source reports ready; source completion, failure, withdrawal, or an explicit stop clears it before `ConnectionController` reconnects with backoff.
++The package carries browser-to-Host Remote calls, exact Fetch responses, settings-access policy, and connection generations. The Client plugin mounts `ctx.connection` with current-page loopback state, explicit settings access and persistence, a generic RPC carrier, the active generation and its Host facts, and the registration point for one generation source. A generation becomes visible when its source reports ready; source completion, failure, withdrawal, or an explicit stop clears it before `ConnectionController` reconnects with backoff.
+ 
+ ## Table of Contents
+ 
+@@ -32,12 +32,16 @@ The browser uses HTTP POST for Remote unary calls. API Gateway owns the `/api/re
+ <a id="browser-authentication-and-request-trust"></a>
+ ## Browser authentication and request trust
+ 
+-Every Host RPC method and WebSocket stream requires one browser session; there is no method-specific loopback tier. Each process mints a random launch token. `dsh-web-app` prints and opens the ordinary root URL with `?token=...`; `frontend-static` delegates root and index requests to `ctx.connection.authorizeIndex`, which accepts that token only on `GET /`, writes an authority-bound signed cookie, and redirects to clean `/`. A missing, expired, malformed, or wrong-authority cookie returns 401 before RPC dispatch. Static assets remain public. The HTTP carrier accepts no query token outside the root exchange and no Authorization-header token.
++`authMode` defaults to `browser-cookie`. In that mode, every Host RPC method and WebSocket stream requires one browser session; there is no method-specific loopback tier. Each process mints a random launch token. `dsh-web-app` prints and opens the ordinary root URL with `?token=...`; `frontend-static` delegates root and index requests to `ctx.connection.authorizeIndex`, which accepts that token only on `GET /`, writes an authority-bound signed cookie, and redirects to clean `/`. A missing, expired, malformed, or wrong-authority cookie returns 401 before RPC dispatch. Static assets remain public. The HTTP carrier accepts no query token outside the root exchange and no Authorization-header token.
++
++`authMode: none` serves the index and accepts every API and WebSocket request that passes the Host/Origin checks, without a launch token or cookie. The printed application URL is a clean root URL. This mode delegates admission to the deployment and exposes the complete tool-capable Host API to every admitted caller; use it only when an independently enforced network or reverse proxy prevents unauthorized clients from reaching the configured authority. Connection still loads the browser-cookie secret during activation.
+ 
+ The cookie signing secret is the owner-scoped `client-connection/browser-session` grant record in `ctx.credentials`. The local provider persists it in `$DSH_HOME/.credentials.yaml`; `BrowserAuth` loads or creates the record during Connection activation and retains the secret in memory, so request authentication is synchronous. Deleting or replacing the record takes effect on the next Connection activation. Cookies carry an absolute issue/expiry interval, defaulting to 30 days through `cookieMaxAgeDays`, and bind the normalized hostname plus port in both their deterministic name and signed payload. They are host-only, `Path=/`, `HttpOnly`, and `SameSite=Strict`; they deliberately omit `Secure` because the shipped server uses loopback HTTP.
+ 
+ Before authentication, every request still passes `src/api-request-trust.ts`. Its `Host` must be loopback or match a `trustedHosts` entry: exact on `host:port`, any port on port-less entries, both sides WHATWG-normalized. An attached `Origin` must equal that Host and `sec-fetch-site: cross-site` is refused. Malformed configured authorities fail plugin load. These checks defend DNS rebinding and cross-site browser requests; they never establish identity. A failed Host/Origin check returns 403, while a trusted but unauthenticated request returns 401. `dsh web --host 0.0.0.0` remains unsupported. Decision records: [browser request trust](../../../.agents/notes/implemented/architecture/2026-07-28-api-browser-trust-boundary.md) and [browser token authentication](../../../.agents/notes/implemented/architecture/2026-08-24-browser-token-authentication.md).
+ 
++Settings-document authority is independent of request trust and authentication. Loopback pages and transports with `ownsHost` receive `settingsAccess: read-write` and `settingsPersistence: host`. Other pages default to `none` and `memory`; `remoteSettingsAccess: read-write` explicitly grants Host-backed settings. The Host injects that value into the browser boot document, and the Client never infers it from `trustedHosts`, `authMode`, or the page hostname. `isLoopback` remains the locality fact used by features such as opening the Host settings file.
++
+ <a id="connection-generation"></a>
+ ## Connection generation
+ 
+@@ -61,6 +65,7 @@ None; this package neither assembles nor sends a provider request.
+ - **The `/api` bridge buffers each request body in memory** — `maxRequestBodyBytes` (default 300 MiB, sized for the default 200 MiB aggregate image limit after base64 expansion plus envelope headroom) is therefore also the per-request resident bound; a streaming body path would be needed to lower it without shrinking the image limits.
+ - **The browser cookie is not marked `Secure`** — loopback HTTP is the shipped transport, so exposing the same authority over plaintext networking can expose the bearer cookie in transit.
+ - **There is no logout operation** — clearing the browser cookie ends one browser session; deleting the owner credential record and restarting `dsh` revokes every session.
++- **`authMode: none` delegates identity to the deployment** — the index is public and every request that passes the Host/Origin checks can invoke the complete Host API.
+ 
+ 
+ <a id="dev-note"></a>
+diff --git a/packages/client/connection/README.zh.md b/packages/client/connection/README.zh.md
+index fef7248abe..81acdf69b6 100644
+--- a/packages/client/connection/README.zh.md
++++ b/packages/client/connection/README.zh.md
+@@ -9,7 +9,7 @@ kind: "package-reference"
+ 
+ ## 概述
+ 
+-本包承载浏览器到 Host 的 Remote 调用、精确 Fetch 响应与 connection generation。Client 插件挂载 `ctx.connection`，其中包含当前页面的 loopback 状态、通用 RPC carrier、当前 generation 及其 Host 信息，以及单一 generation source 的注册点。source 报告 ready 后 generation 才可见；source 结束、失败、被撤回或显式 stop 都会清空它，再由 `ConnectionController` 退避重连。
++本包承载浏览器到 Host 的 Remote 调用、精确 Fetch 响应、设置访问策略与 connection generation。Client 插件挂载 `ctx.connection`，其中包含当前页面的 loopback 状态、显式设置访问与持久化、通用 RPC carrier、当前 generation 及其 Host 信息，以及单一 generation source 的注册点。source 报告 ready 后 generation 才可见；source 结束、失败、被撤回或显式 stop 都会清空它，再由 `ConnectionController` 退避重连。
+ 
+ ## 目录
+ 
+@@ -32,12 +32,16 @@ kind: "package-reference"
+ <a id="browser-authentication-and-request-trust"></a>
+ ## 浏览器认证与请求信任
+ 
+-每个 Host RPC 方法和 WebSocket stream 都要求同一个浏览器会话，不存在按方法区分的 loopback 层。每个进程生成一个随机启动令牌。`dsh-web-app` 打印并打开带 `?token=...` 的普通根 URL；`frontend-static` 把根路径和 index 请求交给 `ctx.connection.authorizeIndex`，后者只在 `GET /` 接受该令牌，写入绑定 authority 的签名 cookie，再重定向到干净的 `/`。缺失、过期、畸形或 authority 不匹配的 cookie 会在 RPC 分发前得到 401。静态资源保持公开。HTTP 载体不在根路径交换之外接受 query token，也不接受 Authorization header token。
++`authMode` 默认为 `browser-cookie`。在该模式下，每个 Host RPC 方法和 WebSocket stream 都要求同一个浏览器会话，不存在按方法区分的 loopback 层。每个进程生成一个随机启动令牌。`dsh-web-app` 打印并打开带 `?token=...` 的普通根 URL；`frontend-static` 把根路径和 index 请求交给 `ctx.connection.authorizeIndex`，后者只在 `GET /` 接受该令牌，写入绑定 authority 的签名 cookie，再重定向到干净的 `/`。缺失、过期、畸形或 authority 不匹配的 cookie 会在 RPC 分发前得到 401。静态资源保持公开。HTTP 载体不在根路径交换之外接受 query token，也不接受 Authorization header token。
++
++`authMode: none` 无需启动令牌或 cookie，即可提供 index，并接受每个通过 Host/Origin 校验的 API 与 WebSocket 请求。打印的应用 URL 是干净的根 URL。该模式把准入委托给部署，并向每个已准入调用方暴露完整的工具型 Host API；仅当独立执行的网络或反向代理能够阻止未授权客户端到达配置 authority 时使用。Connection 在激活期间仍会加载浏览器 cookie 密钥。
+ 
+ cookie 签名密钥是 `ctx.credentials` 中由 `client-connection/browser-session` 拥有的 grant 记录。本地提供方把它持久化到 `$DSH_HOME/.credentials.yaml`；`BrowserAuth` 在 Connection 激活期间加载或创建该记录，并把密钥留在内存中，因此请求认证同步执行。删除或替换该记录会在下一次 Connection 激活时生效。cookie 携带绝对签发与过期区间，`cookieMaxAgeDays` 默认设为 30 天，并在确定性名称与签名 payload 中同时绑定规范化 hostname 和 port。它是 host-only、`Path=/`、`HttpOnly`、`SameSite=Strict`；随附服务器使用 loopback HTTP，因此刻意不设置 `Secure`。
+ 
+ 认证之前，每个请求仍经过 `src/api-request-trust.ts`。其 `Host` 必须是 loopback，或与 `trustedHosts` 条目匹配：带端口的 `host:port` 精确匹配，不带端口的条目匹配任意端口，两侧均经 WHATWG 归一化。若附带 `Origin`，它必须等于该 Host；`sec-fetch-site: cross-site` 一律拒绝。畸形配置 authority 会让插件加载失败。这些检查防御 DNS rebinding 与跨站浏览器请求，绝不建立身份。Host/Origin 校验失败返回 403；Host 可信但未认证的请求返回 401。`dsh web --host 0.0.0.0` 仍不受支持。决策记录：[浏览器请求信任](../../../.agents/notes/implemented/architecture/2026-07-28-api-browser-trust-boundary.zh.md)与[浏览器令牌认证](../../../.agents/notes/implemented/architecture/2026-08-24-browser-token-authentication.zh.md)。
+ 
++设置文档权限独立于请求信任与认证。Loopback 页面和带 `ownsHost` 的传输获得 `settingsAccess: read-write` 与 `settingsPersistence: host`。其他页面默认为 `none` 与 `memory`；`remoteSettingsAccess: read-write` 会显式授予 Host 持久化设置权限。Host 把该值注入浏览器启动文档，Client 绝不从 `trustedHosts`、`authMode` 或页面 hostname 推导它。`isLoopback` 仍是供打开 Host 设置文件等功能使用的本地性事实。
++
+ <a id="connection-generation"></a>
+ ## Connection generation
+ 
+@@ -61,6 +65,7 @@ API Gateway Client 把内部 `$events` logical stream 注册为唯一 generation
+ - **`/api` 桥把每个请求体整体缓冲在内存里**：`maxRequestBodyBytes`（默认 300 MiB，按默认 200 MiB 图片总量上限经 base64 膨胀加信封余量得出）因此同时是单请求的驻留内存上界；要降低它而不缩小图片限额，需要流式请求体路径。
+ - **浏览器 cookie 不带 `Secure`**：随附载体是 loopback HTTP；若部署经明文网络暴露同一 authority，bearer cookie 可能在传输中泄露。
+ - **没有 logout 操作**：清除浏览器 cookie 会结束单个浏览器会话；删除 owner 凭据记录并重启 `dsh` 会撤销全部会话。
++- **`authMode: none` 把身份判定委托给部署**：index 公开，每个通过 Host/Origin 校验的请求都能调用完整 Host API。
+ 
+ 
+ <a id="dev-note"></a>
+diff --git a/packages/client/connection/src/client/index.ts b/packages/client/connection/src/client/index.ts
+index 36b9025d64..20ddcd2285 100644
+--- a/packages/client/connection/src/client/index.ts
++++ b/packages/client/connection/src/client/index.ts
+@@ -13,7 +13,11 @@ import {
+ import { createFixtureConnectionRpc } from './fixture.ts'
+ import { createWebConnectionRpc, type RpcFetch, type RpcStreamOpen } from './rpc.ts'
+ import { isLoopbackHostname } from '../loopback-hostname.ts'
+-import type { ClientConnectionRpc } from '../rpc.ts'
++import type {
++  ClientConnectionRpc,
++  ConnectionSettingsAccess,
++  ConnectionSettingsPersistence,
++} from '../rpc.ts'
+ 
+ declare module '@deepseek-ai/cordis' {
+   interface Events {
+@@ -50,6 +54,7 @@ export type {
+ } from './connection.ts'
+ export type {
+   ClientConnectionRpc, ConnectionRpcFailure, ConnectionRpcResult,
++  ConnectionSettingsAccess, ConnectionSettingsPersistence,
+ } from '../rpc.ts'
+ export type { RpcFetch } from './rpc.ts'
+ 
+@@ -95,6 +100,7 @@ export interface ClientTransportHooks {
+ /** Page global carrying {@link ClientTransportHooks}; absent in the served web app. */
+ interface ClientTransportGlobal {
+   __DSH_TRANSPORT__?: ClientTransportHooks
++  __DSH_REMOTE_SETTINGS_ACCESS__?: ConnectionSettingsAccess
+ }
+ 
+ /**
+@@ -109,6 +115,10 @@ export interface ConnectionHandle {
+    * ({@link ClientTransportHooks.ownsHost}), or the context is not a browser.
+    */
+   readonly isLoopback: boolean
++  /** Settings operations available to this page. */
++  readonly settingsAccess: ConnectionSettingsAccess
++  /** Storage used by settings scopes on this page. */
++  readonly settingsPersistence: ConnectionSettingsPersistence
+   /** Current Remote event generation and the Host facts carried by its opening frame. */
+   readonly generation: ConnectionGenerationState
+   /** Generic logical RPC channels over the same Connection transport. */
+@@ -144,7 +154,8 @@ export function apply(ctx: Context): void {
+   const pageLocation = typeof location === 'undefined' ? undefined : location
+   const fixture = pageLocation !== undefined && new URLSearchParams(pageLocation.search).has('fixture')
+   const fixtureRpc = fixture ? createFixtureConnectionRpc() : undefined
+-  const transport = (globalThis as ClientTransportGlobal).__DSH_TRANSPORT__
++  const clientGlobal = globalThis as ClientTransportGlobal
++  const transport = clientGlobal.__DSH_TRANSPORT__
+   const rpc = fixtureRpc ?? createWebConnectionRpc(transport?.fetch, transport?.openStream)
+   let generationSource: ConnectionGenerationSource | undefined
+   let owner: ConnectionOwner | undefined
+@@ -168,8 +179,16 @@ export function apply(ctx: Context): void {
+     current.controller.stop()
+     publishGeneration(undefined)
+   }
++  const isLoopback = transport?.ownsHost === true
++    || pageLocation === undefined
++    || isLoopbackHostname(pageLocation.hostname)
++  const settingsAccess: ConnectionSettingsAccess = isLoopback
++    ? 'read-write'
++    : clientGlobal.__DSH_REMOTE_SETTINGS_ACCESS__ === 'read-write' ? 'read-write' : 'none'
+   const handle: ConnectionHandle = {
+-    isLoopback: transport?.ownsHost === true || pageLocation === undefined || isLoopbackHostname(pageLocation.hostname),
++    isLoopback,
++    settingsAccess,
++    settingsPersistence: settingsAccess === 'read-write' ? 'host' : 'memory',
+     generation: {
+       getSnapshot: () => generation,
+       subscribe: (listener) => {
+diff --git a/packages/client/connection/src/index.ts b/packages/client/connection/src/index.ts
+index 34cf79bd65..24e26ec91e 100644
+--- a/packages/client/connection/src/index.ts
++++ b/packages/client/connection/src/index.ts
+@@ -4,17 +4,21 @@ import z from '@deepseek-ai/schemastery'
+ import type {} from '@deepseek-ai/dsh-attachment'
+ import type {} from '@deepseek-ai/dsh-credentials'
+ // Activates the webServer Context merge used below.
+-import type { WebRoute } from '@deepseek-ai/dsh-host-webserver'
++import type { IndexInjection, WebRoute } from '@deepseek-ai/dsh-host-webserver'
+ import { API_PATH } from './api-path.ts'
+ import { bridge, DEFAULT_MAX_REQUEST_BODY_BYTES } from './http-bridge.ts'
+ import { assertTrustedAuthority } from './api-request-trust.ts'
+ import { BrowserAuth } from './browser-auth.ts'
+ import { HostConnectionService } from './rpc-host.ts'
++import type { ConnectionAuthMode, ConnectionSettingsAccess } from './rpc.ts'
+ 
+ export type {
+   ConnectionFetchMethod,
+   ConnectionFetchHandler,
+   ConnectionFetchRoute,
++  ConnectionAuthMode,
++  ConnectionSettingsAccess,
++  ConnectionSettingsPersistence,
+   ConnectionIndexRequest,
+   ConnectionIndexResponse,
+   ConnectionRpcEndpointMatcher,
+@@ -77,6 +81,10 @@ export interface ConnectionConfig {
+    * bind. An entry that is not a bare, canonical authority fails plugin load.
+    */
+   trustedHosts?: string[]
++  /** Authentication applied after the request trust fence. Default: `browser-cookie`. */
++  authMode?: ConnectionAuthMode
++  /** Settings access granted to non-loopback browser pages. Default: `none`. */
++  remoteSettingsAccess?: ConnectionSettingsAccess
+   /** Absolute browser-session lifetime in days. Default: 30. */
+   cookieMaxAgeDays?: number
+   /** Maximum buffered JSON body for every `/api` request. Default: 300 MiB. */
+@@ -85,6 +93,8 @@ export interface ConnectionConfig {
+ 
+ export const Config: z<ConnectionConfig> = z.object({
+   trustedHosts: z.array(String).default([]),
++  authMode: z.union(['browser-cookie', 'none'] as const).default('browser-cookie'),
++  remoteSettingsAccess: z.union(['none', 'read-write'] as const).default('none'),
+   cookieMaxAgeDays: z.natural().min(1).default(30),
+   maxRequestBodyBytes: z.natural().min(1).default(DEFAULT_MAX_REQUEST_BODY_BYTES),
+ })
+@@ -99,6 +109,8 @@ export const Config: z<ConnectionConfig> = z.object({
+ export async function apply(ctx: Context, config?: ConnectionConfig): Promise<void> {
+   // The Loader resolves schema defaults; hand-built test contexts may pass none.
+   const trustedHosts = config?.trustedHosts ?? []
++  const authMode = config?.authMode ?? 'browser-cookie'
++  const remoteSettingsAccess = config?.remoteSettingsAccess ?? 'none'
+   const cookieMaxAgeDays = config?.cookieMaxAgeDays ?? 30
+   const maxRequestBodyBytes = config?.maxRequestBodyBytes ?? DEFAULT_MAX_REQUEST_BODY_BYTES
+   // Config boundary: a malformed entry fails the load loudly here rather than
+@@ -109,8 +121,16 @@ export async function apply(ctx: Context, config?: ConnectionConfig): Promise<vo
+     ctx,
+     trustedHosts,
+     await BrowserAuth.create(ctx.root, ctx.credentials, cookieMaxAgeDays),
++    authMode,
+   )
+   const fetchHandler = connection.createSharedFetchHandler(API_PATH)
++  ctx.on('webserver/index-inject', (table: IndexInjection[]) => {
++    table.push({
++      kind: 'global',
++      name: '__DSH_REMOTE_SETTINGS_ACCESS__',
++      value: remoteSettingsAccess,
++    })
++  })
+   const route: WebRoute = {
+     kind: 'prefix',
+     path: API_PATH,
+diff --git a/packages/client/connection/src/rpc-host.ts b/packages/client/connection/src/rpc-host.ts
+index a00277d813..4fe0040050 100644
+--- a/packages/client/connection/src/rpc-host.ts
++++ b/packages/client/connection/src/rpc-host.ts
+@@ -15,6 +15,7 @@ import type { BrowserAuth } from './browser-auth.ts'
+ import type {
+   ConnectionIndexRequest,
+   ConnectionIndexResponse,
++  ConnectionAuthMode,
+   ConnectionFetchRoute,
+   ConnectionFetchHandler,
+   HostConnectionFetch,
+@@ -65,11 +66,13 @@ export class HostConnectionService extends Service implements HostConnectionHand
+    * @param ctx - owning Connection plugin context.
+    * @param trustedHosts - deployment authorities accepted by the Host/Origin fence.
+    * @param browserAuth - process token and persistent browser-session owner.
++   * @param authMode - authentication applied after the request trust fence.
+    */
+   constructor(
+     ctx: Context,
+     private readonly trustedHosts: readonly string[],
+     private readonly browserAuth: BrowserAuth,
++    private readonly authMode: ConnectionAuthMode = 'browser-cookie',
+   ) {
+     super(ctx, 'connection')
+   }
+@@ -92,19 +95,28 @@ export class HostConnectionService extends Service implements HostConnectionHand
+     }
+   }
+ 
+-  /** Apply the configured Host/Origin fence, then browser authentication. */
++  /** Apply the configured Host/Origin fence, then the selected authentication policy. */
+   requestRejection(request: ConnectionTrustRequest): ConnectionRequestRejection {
+     if (!isTrustedApiRequest(request, this.trustedHosts)) return 403
++    if (this.authMode === 'none') return undefined
+     return this.browserAuth.isAuthenticated(request) ? undefined : 401
+   }
+ 
+-  /** Authenticate an index request through the process-token exchange or cookie. */
++  /** Authorize an index request through the configured authentication policy. */
+   authorizeIndex(request: ConnectionIndexRequest, response: ConnectionIndexResponse): boolean {
++    if (this.authMode === 'none') return true
+     return this.browserAuth.authorizeIndex(request, response)
+   }
+ 
+-  /** Add this process's launch token to the clean application URL. */
++  /** Produce a clean root URL, with a process launch token when authentication requires it. */
+   authenticatedUrl(baseUrl: string): string {
++    if (this.authMode === 'none') {
++      const url = new URL(baseUrl)
++      url.pathname = '/'
++      url.search = ''
++      url.hash = ''
++      return url.href
++    }
+     return this.browserAuth.authenticatedUrl(baseUrl)
+   }
+ 
+diff --git a/packages/client/connection/src/rpc.ts b/packages/client/connection/src/rpc.ts
+index 6cbe86d837..fc71e2827b 100644
+--- a/packages/client/connection/src/rpc.ts
++++ b/packages/client/connection/src/rpc.ts
+@@ -111,6 +111,15 @@ export interface ConnectionTrustRequest {
+ /** HTTP status returned before dispatch, or undefined when the request may proceed. */
+ export type ConnectionRequestRejection = 401 | 403 | undefined
+ 
++/** Authentication policy applied after every request passes the browser-trust checks. */
++export type ConnectionAuthMode = 'browser-cookie' | 'none'
++
++/** Settings-document access granted to a non-local browser page. */
++export type ConnectionSettingsAccess = 'none' | 'read-write'
++
++/** Storage selected for browser settings state. */
++export type ConnectionSettingsPersistence = 'memory' | 'host'
++
+ /** Root/index request facts used by the browser-token exchange. */
+ export interface ConnectionIndexRequest extends ConnectionTrustRequest {
+   readonly method?: string | undefined
+@@ -198,15 +207,16 @@ export interface HostConnectionHandle {
+   createSharedFetchHandler(channel: '/api'): ConnectionFetchHandler
+ 
+   /**
+-   * Apply Connection's Host/Origin checks and browser authentication to
+-   * another Web route.
++   * Apply Connection's Host/Origin checks and configured authentication to
++   * another Web route. Trust failures always take precedence over authentication.
+    * @param request - request headers from the HTTP or upgrade request.
+    * @returns rejection status, or undefined when the route may accept the request.
+    */
+   requestRejection(request: ConnectionTrustRequest): ConnectionRequestRejection
+ 
+   /**
+-   * Authenticate one frontend index request, owning a token redirect or 401.
++   * Authorize one frontend index request, owning a token redirect or 401 when
++   * browser-cookie authentication is configured.
+    * @param request - root or configured-index HTTP request.
+    * @param response - response owned when the result is false.
+    * @returns true only when the frontend may serve index.html.
+@@ -214,7 +224,8 @@ export interface HostConnectionHandle {
+   authorizeIndex(request: ConnectionIndexRequest, response: ConnectionIndexResponse): boolean
+ 
+   /**
+-   * Add the fresh process token to an ordinary Web application URL.
++   * Produce the root Web application URL, adding the fresh process token when
++   * browser-cookie authentication is configured.
+    * @param baseUrl - clean canonical browser origin.
+    * @returns root URL accepted by {@link authorizeIndex} for initial login.
+    */
+diff --git a/packages/client/connection/tests/client-apply.client.spec.ts b/packages/client/connection/tests/client-apply.client.spec.ts
+index e317c78f0d..8cd77a9f91 100644
+--- a/packages/client/connection/tests/client-apply.client.spec.ts
++++ b/packages/client/connection/tests/client-apply.client.spec.ts
+@@ -14,11 +14,13 @@ import {
+ type Win = {
+   location?: { hostname: string; search: string; origin?: string }
+   __DSH_TRANSPORT__?: ClientTransportHooks
++  __DSH_REMOTE_SETTINGS_ACCESS__?: 'none' | 'read-write'
+ }
+ 
+ afterEach(() => {
+   delete (globalThis as Win).location
+   delete (globalThis as Win).__DSH_TRANSPORT__
++  delete (globalThis as Win).__DSH_REMOTE_SETTINGS_ACCESS__
+ })
+ 
+ class GenerationProbe {
+@@ -61,13 +63,21 @@ async function mount(): Promise<ConnectionHandle> {
+ describe('connection client apply', () => {
+   it('treats a runtime without browser location as local', async () => {
+     delete (globalThis as Win).location
+-    expect((await mount()).isLoopback).toBe(true)
++    expect(await mount()).toMatchObject({
++      isLoopback: true,
++      settingsAccess: 'read-write',
++      settingsPersistence: 'host',
++    })
+   })
+ 
+   it('mounts ctx.connection and identifies a loopback page', async () => {
+     ;(globalThis as Win).location = { hostname: 'localhost', search: '' }
+     const handle = await mount()
+-    expect(handle.isLoopback).toBe(true)
++    expect(handle).toMatchObject({
++      isLoopback: true,
++      settingsAccess: 'read-write',
++      settingsPersistence: 'host',
++    })
+   })
+ 
+   it('selects the fixture RPC transport under ?fixture', async () => {
+@@ -79,7 +89,22 @@ describe('connection client apply', () => {
+ 
+   it('reports non-loopback page authority through the connection handle', async () => {
+     ;(globalThis as Win).location = { hostname: '192.0.2.20', search: '' }
+-    expect((await mount()).isLoopback).toBe(false)
++    expect(await mount()).toMatchObject({
++      isLoopback: false,
++      settingsAccess: 'none',
++      settingsPersistence: 'memory',
++    })
++  })
++
++  it('grants an explicitly configured remote page Host settings persistence', async () => {
++    ;(globalThis as Win).location = { hostname: 'harness.example', search: '' }
++    ;(globalThis as Win).__DSH_REMOTE_SETTINGS_ACCESS__ = 'read-write'
++
++    expect(await mount()).toMatchObject({
++      isLoopback: false,
++      settingsAccess: 'read-write',
++      settingsPersistence: 'host',
++    })
+   })
+ 
+   it('requires one generation source and ignores a stale source disposer', async () => {
+@@ -315,6 +340,7 @@ describe('connection client apply', () => {
+       abort.signal,
+     )
+     expect(handle.isLoopback).toBe(true)
++    expect(handle).toMatchObject({ settingsAccess: 'read-write', settingsPersistence: 'host' })
+     expect(() => open('/rpc', 'session/follow', {}, abort.signal))
+       .toThrow('worker-local streams require the /api channel')
+     expect(() => open('/api/path', 'session/follow', {}, abort.signal))
+diff --git a/packages/client/connection/tests/node-half.host.spec.ts b/packages/client/connection/tests/node-half.host.spec.ts
+index 268b37e75c..00fe9c00e1 100644
+--- a/packages/client/connection/tests/node-half.host.spec.ts
++++ b/packages/client/connection/tests/node-half.host.spec.ts
+@@ -7,8 +7,16 @@ import { describe, expect, it } from 'vitest'
+ import type { AddressInfo } from 'node:net'
+ import type { IncomingMessage, ServerResponse } from 'node:http'
+ import type { AttachmentStore } from '@deepseek-ai/dsh-attachment'
+-import type { WebServer, WebRoute, WebUpgradeRoute } from '@deepseek-ai/dsh-host-webserver'
+-import { API_PATH, RpcId, apply, inject, type ClientRequest, type HostConnectionHandle } from '../src/index.ts'
++import type { IndexInjection, WebServer, WebRoute, WebUpgradeRoute } from '@deepseek-ai/dsh-host-webserver'
++import {
++  API_PATH,
++  RpcId,
++  apply,
++  inject,
++  type ClientRequest,
++  type ConnectionConfig,
++  type HostConnectionHandle,
++} from '../src/index.ts'
+ import { DEFAULT_MAX_REQUEST_BODY_BYTES } from '../src/http-bridge.ts'
+ import { provideBrowserCredentials } from './browser-credentials.ts'
+ 
+@@ -81,10 +89,11 @@ function fakeResponse(): {
+   return { response, state }
+ }
+ 
+-async function mounted(config?: { trustedHosts?: string[] }): Promise<{
++async function mounted(config?: ConnectionConfig): Promise<{
+   routes: WebRoute[]
+   upgrades: WebUpgradeRoute[]
+   connection: HostConnectionHandle
++  indexInjections: IndexInjection[]
+   dispose: () => Promise<void>
+ }> {
+   const ctx = new Context()
+@@ -94,10 +103,13 @@ async function mounted(config?: { trustedHosts?: string[] }): Promise<{
+   ctx.provide('webServer', fakeHttpServer(routes, upgrades) as WebServer)
+   const fiber = ctx.plugin({ inject: [...inject], apply }, config)
+   await fiber.await()
++  const indexInjections: IndexInjection[] = []
++  ctx.emit('webserver/index-inject', indexInjections)
+   return {
+     routes,
+     upgrades,
+     connection: ctx.get('connection') as HostConnectionHandle,
++    indexInjections,
+     dispose: () => fiber.dispose(),
+   }
+ }
+@@ -225,7 +237,7 @@ describe('connection node half', () => {
+   })
+ 
+   it('shares its configured trust and authentication policy with sibling routes', async () => {
+-    const { connection, dispose } = await mounted({ trustedHosts: ['harness.example'] })
++    const { connection, indexInjections, dispose } = await mounted({ trustedHosts: ['harness.example'] })
+     const loopback = fakeRequest({ host: '127.0.0.1:3080' })
+     const declared = fakeRequest({ host: 'harness.example' })
+ 
+@@ -235,6 +247,45 @@ describe('connection node half', () => {
+       host: 'harness.example',
+       cookie: browserCookie(connection, 'harness.example'),
+     }))).toBeUndefined()
++    expect(indexInjections).toContainEqual({
++      kind: 'global', name: '__DSH_REMOTE_SETTINGS_ACCESS__', value: 'none',
++    })
++    await dispose()
++  })
++
++  it('can omit browser credentials without weakening the request trust fence', async () => {
++    const { routes, connection, indexInjections, dispose } = await mounted({
++      authMode: 'none',
++      trustedHosts: ['harness.example'],
++      remoteSettingsAccess: 'read-write',
++    })
++
++    expect(indexInjections).toContainEqual({
++      kind: 'global', name: '__DSH_REMOTE_SETTINGS_ACCESS__', value: 'read-write',
++    })
++
++    expect(connection.authenticatedUrl('http://127.0.0.1:3080/path?token=stale#fragment'))
++      .toBe('http://127.0.0.1:3080/')
++    const index = fakeResponse()
++    expect(connection.authorizeIndex(
++      fakeRequest({ host: '127.0.0.1:3080' }, '/index.html'),
++      index.response,
++    )).toBe(true)
++    expect(index.state).toEqual({})
++
++    for (const headers of [
++      { host: 'untrusted.example' },
++      { host: '127.0.0.1:3080', origin: 'http://untrusted.example' },
++      { host: '127.0.0.1:3080', 'sec-fetch-site': 'cross-site' },
++    ]) {
++      const rejected = fakeResponse()
++      await routes[0]!.handler(fakeRequest(headers), rejected.response)
++      expect(rejected.state).toMatchObject({ status: 403, body: 'forbidden' })
++    }
++
++    const accepted = fakeResponse()
++    await routes[0]!.handler(fakeRequest({ host: '127.0.0.1:3080' }), accepted.response)
++    expect(accepted.state.status).toBe(404)
+     await dispose()
+   })
+ 
+diff --git a/packages/client/ui-settings-plugins/README.i18n.yaml b/packages/client/ui-settings-plugins/README.i18n.yaml
+index cd36155215..841a8dc9b3 100644
+--- a/packages/client/ui-settings-plugins/README.i18n.yaml
++++ b/packages/client/ui-settings-plugins/README.i18n.yaml
+@@ -2,5 +2,5 @@
+ # side as of the last confirmed-consistent state. Both languages carry equal authority;
+ # after editing either side, bring the other along and re-record with:
+ #   pnpm run verify-translation-pairing --write packages/client/ui-settings-plugins/README.md
+-README.md: 8453bd4cb8928bbd88217716f9d505cafaf46b4f
+-README.zh.md: 6a9b716b843af804b1534f0fd0fa0fc8fb5686c1
++README.md: 35281c23f3fa1a08de1c1d7dd9c9f10b7508868c
++README.zh.md: 4a24f4494cb14480fdf17a98d620fead059bfaf1
+diff --git a/packages/client/ui-settings-plugins/README.md b/packages/client/ui-settings-plugins/README.md
+index 8453bd4cb8..35281c23f3 100644
+--- a/packages/client/ui-settings-plugins/README.md
++++ b/packages/client/ui-settings-plugins/README.md
+@@ -29,7 +29,7 @@ Open the Plugins section in Settings and select the **Plugin configuration** tab
+ 
+ ### What appears here
+ 
+-The tab reads which settings namespaces the Host serves and dispatches one slot key per namespace, so what renders is the intersection of two ledgers: the namespaces a live Host plugin registered, and the cards registered under those keys. A served namespace no card claims renders nothing, and a card whose namespace this deployment does not serve is never dispatched. The empty line waits for the Host's first answer, so an unanswered read never reads as "this deployment configures no plugin".
++The tab reads which settings namespaces the Host serves and dispatches one slot key per namespace, so what renders is the intersection of two ledgers: the namespaces a live Host plugin registered, and the cards registered under those keys. A served namespace no card claims renders nothing, and a card whose namespace this deployment does not serve is never dispatched. Idle and loading reads stay blank; terminal connection-policy denial appears as an alert; a ready answer with no cards shows the empty line. A failed refresh retains the last good cards.
+ 
+ ### Editing and saving
+ 
+diff --git a/packages/client/ui-settings-plugins/README.zh.md b/packages/client/ui-settings-plugins/README.zh.md
+index 6a9b716b84..4a24f4494c 100644
+--- a/packages/client/ui-settings-plugins/README.zh.md
++++ b/packages/client/ui-settings-plugins/README.zh.md
+@@ -29,7 +29,7 @@ kind: "package-reference"
+ 
+ ### 这里会出现什么
+ 
+-标签页读取 Host 服务了哪些 settings 命名空间，并为每个命名空间派发一个 slot 键，因此渲染出来的是两份账本的交集：存活 Host 插件注册的命名空间，以及注册在这些键上的卡片。被服务却无人认领的命名空间什么都不渲染；命名空间未被本部署服务的卡片根本不会被派发。空态文案要等 Host 的第一次答复，因此一次尚未答复的读取绝不会被读成「本部署没有可配置的插件」。
++标签页读取 Host 服务了哪些 settings 命名空间，并为每个命名空间派发一个 slot 键，因此渲染出来的是两份账本的交集：存活 Host 插件注册的命名空间，以及注册在这些键上的卡片。被服务却无人认领的命名空间什么都不渲染；命名空间未被本部署服务的卡片根本不会被派发。读取处于 idle 或 loading 时保持空白；连接策略终止访问时显示 alert；ready 答复没有卡片时显示空态。刷新失败会保留最后一次正确的卡片。
+ 
+ ### 编辑与保存
+ 
+diff --git a/packages/client/ui-settings-plugins/src/client/ConfigurablePluginsTab.tsx b/packages/client/ui-settings-plugins/src/client/ConfigurablePluginsTab.tsx
+index c9b4365a3a..a677700f2d 100644
+--- a/packages/client/ui-settings-plugins/src/client/ConfigurablePluginsTab.tsx
++++ b/packages/client/ui-settings-plugins/src/client/ConfigurablePluginsTab.tsx
+@@ -27,7 +27,7 @@ export type ConfigurablePluginsTabProps =
+  */
+ export function ConfigurablePluginsTab(props: ConfigurablePluginsTabProps) {
+   const { t, renderSlot } = props
+-  const { loaded, namespaces } = props.useConfigurablePlugins(snapshot => snapshot)
++  const { status, namespaces } = props.useConfigurablePlugins(snapshot => snapshot)
+   if (namespaces.length > 0) {
+     return (
+       <ul className={css.cards}>
+@@ -39,5 +39,8 @@ export function ConfigurablePluginsTab(props: ConfigurablePluginsTabProps) {
+       </ul>
+     )
+   }
+-  return loaded ? <p className={css.empty}>{t('empty')}</p> : null
++  if (status === 'unavailable') {
++    return <p className={css.empty} role="alert">{t('unavailable')}</p>
++  }
++  return status === 'ready' ? <p className={css.empty}>{t('empty')}</p> : null
+ }
+diff --git a/packages/client/ui-settings-plugins/src/client/locales.ts b/packages/client/ui-settings-plugins/src/client/locales.ts
+index b68ab80beb..4946db1517 100644
+--- a/packages/client/ui-settings-plugins/src/client/locales.ts
++++ b/packages/client/ui-settings-plugins/src/client/locales.ts
+@@ -2,7 +2,7 @@
+ 
+ /** Locale keys these surfaces render. */
+ export type PluginsSettingsLocaleKey =
+-  | 'nav' | 'title' | 'intro' | 'tabs' | 'configurableTab' | 'empty'
++  | 'nav' | 'title' | 'intro' | 'tabs' | 'configurableTab' | 'empty' | 'unavailable'
+   | 'overridden' | 'reset' | 'readOnly' | 'expand' | 'collapse'
+   | 'save' | 'saving' | 'discard' | 'unsaved' | 'saveFailed' | 'invalidNumber'
+   | 'bashTitle' | 'bashDescription' | 'bashTimeoutMs' | 'bashTimeoutMsHint'
+@@ -26,6 +26,7 @@ export const en: Record<PluginsSettingsLocaleKey, string> = {
+   tabs: 'Plugin views',
+   configurableTab: 'Plugin configuration',
+   empty: 'This deployment exposes no plugin settings.',
++  unavailable: 'Plugin settings are unavailable from this connection.',
+   overridden: 'Overridden',
+   reset: 'Reset to default',
+   readOnly: 'This deployment stores settings read-only.',
+@@ -82,6 +83,7 @@ export const zh: Record<PluginsSettingsLocaleKey, string> = {
+   tabs: '插件视图',
+   configurableTab: '插件配置',
+   empty: '本部署没有开放任何插件设置。',
++  unavailable: '此连接无法访问插件设置。',
+   overridden: '已覆盖',
+   reset: '恢复默认',
+   readOnly: '本部署的设置为只读。',
+diff --git a/packages/client/ui-settings-plugins/src/client/tab-store.ts b/packages/client/ui-settings-plugins/src/client/tab-store.ts
+index 00f0b29b9d..147682de3d 100644
+--- a/packages/client/ui-settings-plugins/src/client/tab-store.ts
++++ b/packages/client/ui-settings-plugins/src/client/tab-store.ts
+@@ -17,12 +17,11 @@ import { createSnapshotStore, type SnapshotStore } from '@deepseek-ai/dsh-client
+ /** What the section renders. */
+ export interface ConfigurablePluginsTabState {
+   /**
+-   * Whether the Host has answered once. The empty line waits for it: an
+-   * unanswered read is not the same statement as "this deployment configures
+-   * no plugin", and saying the second while the first is true would flash a
+-   * wrong answer on every open.
++   * Mirror state projected for this tab. Idle/loading render nothing;
++   * unavailable reports the connection policy; ready may render cards or the
++   * empty line.
+    */
+-  loaded: boolean
++  status: 'idle' | 'loading' | 'ready' | 'unavailable'
+   /**
+    * Namespaces to dispatch, in the order their cards registered, narrowed to
+    * those the Host serves. Card registration order rather than the Host's
+@@ -44,7 +43,7 @@ export interface ConfigurablePluginsTabFace {
+ 
+ /** Derives the served namespaces from the shared describe mirror and pairs them with the cards that claim them. */
+ export class ConfigurablePluginsTabController {
+-  private readonly store = createSnapshotStore<ConfigurablePluginsTabState>({ loaded: false, namespaces: [] })
++  private readonly store = createSnapshotStore<ConfigurablePluginsTabState>({ status: 'idle', namespaces: [] })
+   private disposed = false
+   private readonly unsubscribe: () => void
+ 
+@@ -85,7 +84,6 @@ export class ConfigurablePluginsTabController {
+   private publish(): void {
+     if (this.disposed) return
+     const mirrored = this.describeFace.getSnapshot()
+-    const loaded = mirrored.view !== undefined
+     const served = new Set(mirrored.view?.namespaces.map(view => view.ns) ?? [])
+     const namespaces = this.entries().flatMap(entry =>
+       entry.options.key !== undefined && served.has(entry.options.key) ? [entry.options.key] : [])
+@@ -94,9 +92,9 @@ export class ConfigurablePluginsTabController {
+     // change nothing this section shows. An observable source must keep its
+     // snapshot reference until the fact moves, or each unrelated save
+     // re-renders the whole card list (packages/client/AGENTS.md reactive rule 5).
+-    if (previous.loaded === loaded
++    if (previous.status === mirrored.status
+       && previous.namespaces.length === namespaces.length
+       && previous.namespaces.every((ns, index) => ns === namespaces[index])) return
+-    this.store.set({ loaded, namespaces })
++    this.store.set({ status: mirrored.status, namespaces })
+   }
+ }
+diff --git a/packages/client/ui-settings-plugins/tests/section.client.spec.tsx b/packages/client/ui-settings-plugins/tests/section.client.spec.tsx
+index e84a00cf49..865283267c 100644
+--- a/packages/client/ui-settings-plugins/tests/section.client.spec.tsx
++++ b/packages/client/ui-settings-plugins/tests/section.client.spec.tsx
+@@ -56,8 +56,12 @@ function renderSection(rows: readonly PluginsSettingsTabEntry[]) {
+   render(<PluginsSettingsSection {...props} />)
+ }
+ 
+-function renderConfigurable(namespaces: string[], cards: Record<string, string> = {}, loaded = true) {
+-  const store = createSnapshotStore<ConfigurablePluginsTabState>({ loaded, namespaces })
++function renderConfigurable(
++  namespaces: string[],
++  cards: Record<string, string> = {},
++  status: ConfigurablePluginsTabState['status'] = 'ready',
++) {
++  const store = createSnapshotStore<ConfigurablePluginsTabState>({ status, namespaces })
+   const props = {
+     t,
+     useConfigurablePlugins: bindSnapshotSelector(store),
+@@ -193,11 +197,18 @@ describe('ConfigurablePluginsTab', () => {
+   it('withholds the empty line until the Host has answered once', () => {
+     // An unanswered read is not the statement that this deployment configures
+     // no plugin; saying it anyway would flash a wrong answer on every open.
+-    renderConfigurable([], { bash: 'shell' }, false)
++    renderConfigurable([], { bash: 'shell' }, 'loading')
+ 
+     expect(screen.queryByText(en.empty)).toBeNull()
+   })
+ 
++  it('reports terminal settings unavailability as an alert', () => {
++    renderConfigurable([], {}, 'unavailable')
++
++    expect(screen.getByRole('alert').textContent).toBe(en.unavailable)
++    expect(screen.queryByText(en.empty)).toBeNull()
++  })
++
+   it('dispatches one card per namespace, keyed by it', () => {
+     renderConfigurable(['bash', 'agent-loop'], { bash: 'shell', 'agent-loop': 'loop' })
+ 
+diff --git a/packages/client/ui-settings-plugins/tests/stores.client.spec.ts b/packages/client/ui-settings-plugins/tests/stores.client.spec.ts
+index ffdb0d8cf3..243a623cfc 100644
+--- a/packages/client/ui-settings-plugins/tests/stores.client.spec.ts
++++ b/packages/client/ui-settings-plugins/tests/stores.client.spec.ts
+@@ -1072,7 +1072,18 @@ describe('ConfigurablePluginsTabController', () => {
+ 
+     await settings.mirror.load()
+ 
+-    expect(controller.inject().hooks.configurablePlugins.getSnapshot().namespaces).toEqual(['bash'])
++    expect(controller.inject().hooks.configurablePlugins.getSnapshot())
++      .toEqual({ status: 'ready', namespaces: ['bash'] })
++  })
++
++  it('projects terminal mirror unavailability without reading the Host', () => {
++    const describe = vi.fn()
++    const mirror = new SettingsDescribeMirror({ settings: { describe } } as never, 'memory')
++    const controller = new ConfigurablePluginsTabController(mirror, () => ledger('bash'))
++
++    expect(controller.inject().hooks.configurablePlugins.getSnapshot())
++      .toEqual({ status: 'unavailable', namespaces: [] })
++    expect(describe).not.toHaveBeenCalled()
+   })
+ 
+   it('stops following the mirror once disposed, and never claims it was answered', async () => {
+@@ -1083,7 +1094,7 @@ describe('ConfigurablePluginsTabController', () => {
+     await settings.mirror.load()
+ 
+     expect(controller.inject().hooks.configurablePlugins.getSnapshot())
+-      .toEqual({ loaded: false, namespaces: [] })
++      .toEqual({ status: 'idle', namespaces: [] })
+   })
+ 
+   it('ignores a slot-ledger change that arrives after disposal', async () => {
+@@ -1117,7 +1128,7 @@ describe('ConfigurablePluginsTabController', () => {
+     } as never
+     const controller = new ConfigurablePluginsTabController(describeFace, () => ledger('bash'))
+     expect(controller.inject().hooks.configurablePlugins.getSnapshot())
+-      .toEqual({ loaded: true, namespaces: [] })
++      .toEqual({ status: 'ready', namespaces: [] })
+ 
+     controller.dispose()
+     snapshot = {
+@@ -1134,7 +1145,7 @@ describe('ConfigurablePluginsTabController', () => {
+     notify()
+ 
+     expect(controller.inject().hooks.configurablePlugins.getSnapshot())
+-      .toEqual({ loaded: true, namespaces: [] })
++      .toEqual({ status: 'ready', namespaces: [] })
+   })
+ 
+   it('reports the Host answered even when it serves nothing this tab shows', async () => {
+@@ -1144,6 +1155,6 @@ describe('ConfigurablePluginsTabController', () => {
+     await settings.mirror.ensure()
+ 
+     expect(controller.inject().hooks.configurablePlugins.getSnapshot())
+-      .toEqual({ loaded: true, namespaces: [] })
++      .toEqual({ status: 'ready', namespaces: [] })
+   })
+ })
+diff --git a/packages/client/ui-settings/README.i18n.yaml b/packages/client/ui-settings/README.i18n.yaml
+index 9a230d0026..55b9b7ea37 100644
+--- a/packages/client/ui-settings/README.i18n.yaml
++++ b/packages/client/ui-settings/README.i18n.yaml
+@@ -2,5 +2,5 @@
+ # side as of the last confirmed-consistent state. Both languages carry equal authority;
+ # after editing either side, bring the other along and re-record with:
+ #   pnpm run verify-translation-pairing --write packages/client/ui-settings/README.md
+-README.md: 3e4970bff9784a80716a073bf6d7f9f3e62889e5
+-README.zh.md: a527dfe21a5c756183ffb4022ea0a8f3290f9dc5
++README.md: 5d4693bb0dc5319aade3b1b0aa341271afe28daa
++README.zh.md: ce604b0d4c1bd0582b717e5be99c61b86c9df948
+diff --git a/packages/client/ui-settings/README.md b/packages/client/ui-settings/README.md
+index 3e4970bff9..5d4693bb0d 100644
+--- a/packages/client/ui-settings/README.md
++++ b/packages/client/ui-settings/README.md
+@@ -94,7 +94,7 @@ None; this package neither assembles nor sends a provider request.
+ 
+ These limits define where the settings transport cannot reach; they are current package constraints.
+ 
+-- **Non-loopback pages get no durable settings** — this Client keeps Host persistence disabled there, so a scope starts `unavailable` and never crosses the wire; every row it backs is inert even though Connection authentication covers the API.
++- **Remote settings access is deployment-owned** — non-loopback pages default to `memory`, so a scope starts `unavailable` and never crosses the wire; Connection must explicitly grant `remoteSettingsAccess: read-write` before they use Host persistence.
+ 
+ <a id="dev-note"></a>
+ ### Dev Note
+diff --git a/packages/client/ui-settings/README.zh.md b/packages/client/ui-settings/README.zh.md
+index a527dfe21a..ce604b0d4c 100644
+--- a/packages/client/ui-settings/README.zh.md
++++ b/packages/client/ui-settings/README.zh.md
+@@ -94,7 +94,7 @@ kind: "package-reference"
+ 
+ 这些限制说明设置传输层够不到的地方；它们是当前包约束。
+ 
+-- **非 loopback 页面没有持久化设置**：本 Client 在那里禁用 Host 持久化，因此 scope 以 `unavailable` 起步且从不跨线路；尽管 Connection 认证覆盖 API，它支撑的每一行仍在那里无效。
++- **远端设置权限归部署持有**：非 loopback 页面默认使用 `memory`，因此 scope 以 `unavailable` 起步且从不跨线路；只有 Connection 显式授予 `remoteSettingsAccess: read-write` 后，它们才使用 Host 持久化。
+ 
+ <a id="dev-note"></a>
+ ### 开发备注
+diff --git a/packages/client/ui-settings/src/client/index.ts b/packages/client/ui-settings/src/client/index.ts
+index 23f289e527..bfaec4b0da 100644
+--- a/packages/client/ui-settings/src/client/index.ts
++++ b/packages/client/ui-settings/src/client/index.ts
+@@ -57,7 +57,7 @@ export function apply(ctx: Context): void {
+   // Captured once here, where `remote.settings` is declared in this plugin's
+   // own `inject`; the binder hands the same face to every scope it binds.
+   const wire = { settings: ctx.remote.settings }
+-  const mirror = new SettingsDescribeMirror(wire, connection.isLoopback ? 'host' : 'memory')
++  const mirror = new SettingsDescribeMirror(wire, connection.settingsPersistence)
+   ctx.effect(() => {
+     const disposers = [
+       ctx.remote.$on('settings/document-updated', () => { void mirror.load() }),
+diff --git a/packages/client/ui-settings/src/client/settings-scope.ts b/packages/client/ui-settings/src/client/settings-scope.ts
+index 2d728e5154..9cd11d8633 100644
+--- a/packages/client/ui-settings/src/client/settings-scope.ts
++++ b/packages/client/ui-settings/src/client/settings-scope.ts
+@@ -288,7 +288,7 @@ export class SettingsScopeBinder extends Service {
+       this.wire,
+       spec,
+       this.mirror,
+-      connection.isLoopback ? 'host' : 'memory',
++      connection.settingsPersistence,
+       this.schema,
+     )
+     ctx.effect(() => {
+diff --git a/packages/client/ui-settings/tests/plugin.client.spec.ts b/packages/client/ui-settings/tests/plugin.client.spec.ts
+index a5a7a85053..9a9f1c43c9 100644
+--- a/packages/client/ui-settings/tests/plugin.client.spec.ts
++++ b/packages/client/ui-settings/tests/plugin.client.spec.ts
+@@ -10,7 +10,7 @@ function bench() {
+     ok: true, value: { writable: true, hasDocument: true, namespaces: [] },
+   })
+   const ctx = new Context()
+-  ctx.provide('connection', { api: {}, isLoopback: true } as never)
++  ctx.provide('connection', { api: {}, isLoopback: true, settingsPersistence: 'host' } as never)
+   const remote = new TestRemote(ctx, { settings: { describe: describeCall } })
+   return { ctx, describeCall, remote, fiber: ctx.plugin({ inject: [...inject], apply }) }
+ }
+diff --git a/packages/client/ui-settings/tests/settings-scope.client.spec.ts b/packages/client/ui-settings/tests/settings-scope.client.spec.ts
+index 25091897f0..c160610620 100644
+--- a/packages/client/ui-settings/tests/settings-scope.client.spec.ts
++++ b/packages/client/ui-settings/tests/settings-scope.client.spec.ts
+@@ -513,7 +513,7 @@ describe('SettingsScopeBinder.bind', () => {
+     const wire = { settings: { describe: describeCall } }
+     const mirror = new SettingsDescribeMirror(wire as never)
+     const ctx = new Context()
+-    ctx.provide('connection', { api: wire, isLoopback: true } as never)
++    ctx.provide('connection', { api: wire, isLoopback: true, settingsPersistence: 'host' } as never)
+     let theme!: SettingsScope<UiTestSettings>
+     let locale!: SettingsScope<UiTestSettings>
+     new TestRemote(ctx)
+@@ -542,7 +542,7 @@ describe('SettingsScopeBinder.bind', () => {
+     const wire = { settings: { describe: describeCall } }
+     const mirror = new SettingsDescribeMirror(wire as never, 'memory')
+     const ctx = new Context()
+-    ctx.provide('connection', { api: wire, isLoopback: false } as never)
++    ctx.provide('connection', { api: wire, isLoopback: false, settingsPersistence: 'memory' } as never)
+     let scope!: SettingsScope<UiTestSettings>
+     new TestRemote(ctx)
+     await ctx.plugin(SettingsScopeBinder, { mirror, schema: settingsSchema, wire: wire as never }).await()
+diff --git a/packages/host/frontend-static/tests/frontend-static.spec.ts b/packages/host/frontend-static/tests/frontend-static.spec.ts
+index a503777254..2d32fc7a79 100644
+--- a/packages/host/frontend-static/tests/frontend-static.spec.ts
++++ b/packages/host/frontend-static/tests/frontend-static.spec.ts
+@@ -30,7 +30,7 @@ afterEach(async () => {
+ })
+ 
+ /** Write a dist fixture and the authenticated Web rows, then boot them through the real Loader. */
+-async function loadComposition(): Promise<Context> {
++async function loadComposition(authMode?: 'browser-cookie' | 'none'): Promise<Context> {
+   root = await mkdtemp(join(tmpdir(), 'dsh-frontend-static-'))
+   const dist = join(root, 'dist')
+   await mkdir(dist)
+@@ -51,6 +51,10 @@ async function loadComposition(): Promise<Context> {
+     "    host: '127.0.0.1'",
+     '    port: 0',
+     "- name: '@deepseek-ai/dsh-client-connection'",
++    ...authMode === undefined ? [] : [
++      '  config:',
++      `    authMode: '${authMode}'`,
++    ],
+     '- id: frontend',
+     "  name: '@deepseek-ai/dsh-host-frontend-static'",
+     '  config:',
+@@ -91,11 +95,32 @@ async function request(port: number, path: string, init?: RequestInit): Promise<
+     type: response.headers.get('content-type'),
+     // Window wide enough to keep index body markers visible behind the
+     // served prelude (base anchor + injection rows + boot-readiness tail).
+-    body: (await response.text()).slice(0, 200),
++    body: (await response.text()).slice(0, 320),
+   }
+ }
+ 
+ describe('real Loader composition', () => {
++  it('serves both index entries and the API without credentials when authentication is disabled', { timeout: 60_000 }, async () => {
++    const loaded = await loadComposition('none')
++    const port = loaded.webServer.port
++    const origin = `http://127.0.0.1:${String(port)}`
++
++    expect(loaded.connection.authenticatedUrl(`${origin}/stale?token=value#fragment`)).toBe(`${origin}/`)
++    for (const path of ['/', '/index.html']) {
++      const index = await request(port, path)
++      expect(index).toMatchObject({
++        status: 200,
++        type: 'text/html; charset=utf-8',
++      })
++      expect(index.body).toContain('shell')
++    }
++    expect(await request(port, '/api/no/such/route')).toEqual({
++      status: 404,
++      type: 'text/plain;charset=UTF-8',
++      body: 'not found',
++    })
++  })
++
+   it('serves explicit index entries and files while preserving HTTP error semantics', { timeout: 60_000 }, async () => {
+     const loaded = await loadComposition()
+     const unloaded = [...loaded.loader.entries()]
