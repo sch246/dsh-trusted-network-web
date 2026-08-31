@@ -1,0 +1,24 @@
+{
+  "name": "@dsh-external/dsh-tailscale-web",
+  "version": "0.1.0",
+  "description": "Tailscale-only browser admission policy for a reverse-proxied DeepSeek Harness Web profile",
+  "private": true,
+  "type": "module",
+  "files": [
+    "cordis.patch.yml",
+    "patches/deepseek-harness.patch",
+    "scripts/setup.sh",
+    "scripts/uninstall.sh",
+    "README.md",
+    ".intent"
+  ],
+  "scripts": {
+    "setup": "bash scripts/setup.sh",
+    "uninstall": "bash scripts/uninstall.sh"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}

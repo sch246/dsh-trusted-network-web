@@ -1,0 +1,22 @@
+{
+  "schema": "meta-intent-realization-lock/0.1",
+  "package": "dsh-tailscale-web",
+  "target": {
+    "checkout": "/root/deepseek-harness",
+    "head": "cd5ef8148158c3a752a658978873241fdf8e2bbc"
+  },
+  "patch": {
+    "path": "patches/deepseek-harness.patch",
+    "sha256": "299310b13aca847a0baa0bb9da219b0de87d03a5e3e7667205d477b60e026202"
+  },
+  "profile": {
+    "name": "web",
+    "bundle": "@dsh-external/dsh-tailscale-web",
+    "expectedAuthMode": "none"
+  },
+  "evidence": [
+    "41 focused tests pass",
+    "Connection, frontend-static, and gateway TypeScript projects build",
+    "Host patch reverse-applies to the realized checkout"
+  ]
+}
