@@ -1,29 +1,42 @@
 # dsh-trusted-network-web state
 
-Status: locally realized for the trusted network Web entry on 2026-08-31.
+Status: alpha.2 draft. The clarified state awaits recomposition against the current Host and acceptance through the real Tailscale and nginx entry. The alpha.1 realization lock and installation receipt are historical evidence, not active or candidate realizations of this revision.
 
 ## Intent
 
-Allow users admitted by an independently enforced trusted network policy to open a reverse-proxied DeepSeek Harness Web entry without a second browser token and, when configured explicitly, manage Host settings from that remote page. Preserve Connection's Host, Origin, and Fetch Metadata checks so disabling the cookie does not disable DNS-rebinding and cross-site request defenses.
+Allow users admitted by the independently enforced trusted network to open the reverse-proxied DeepSeek Harness Web entry without a second browser credential. Preserve Host, Origin, Fetch Metadata, and equivalent request-trust checks. Grant remote settings access only through an explicit setting independent of browser authentication and network admission.
 
-## Realization ownership
+## Requirements
 
-- This package owns the `authMode` and explicit remote settings access Host configuration, their focused tests and documentation, the `web` profile Bundle rows, setup/uninstall procedures, and the exact compatibility patch.
-- The deployment's private network, reverse proxy, firewall, and loopback-only `dsh-web` listener remain authorities outside this package. Tailscale, UFW, iptables, and nginx are the current realization, not package prerequisites.
-- Setup records the patch digest and ownership in the Git-private `dsh-trusted-network-web.patch-state` receipt. An exact owned `dsh-tailscale-web.patch-state` installation migrates through the frozen old-to-new Host delta and old-package removal; the two receipt identities never coexist. Uninstall reverses only an exact new owned patch that still reverse-applies.
-- The Harness checkout keeps the patch as uncommitted local work.
+- `authMode: none` removes only the launch-token and browser-cookie challenge. It does not bypass or weaken request-trust rejection for the page, HTTP traffic, or WebSocket traffic.
+- `remoteSettingsAccess` alone controls settings persistence for a non-loopback browser. Its default leaves remote settings unavailable; `read-write` selects Host persistence without changing locality, Host ownership, or request admission.
+- Network admission remains external to this package. The current deployment uses Tailscale, host firewall policy, and nginx before a loopback-only Harness listener.
+
+## Settings state matrix
+
+| Persistence and condition | Required observable state |
+|---|---|
+| Memory persistence | Settings are unavailable. No Host read or write occurs, and the result is never presented as a successful empty configuration. |
+| Host persistence before its first read | The state is idle and contains no successful snapshot. |
+| Host persistence during its first read | The state is loading. Loading is not presented as an empty configuration. |
+| Host persistence when its first read fails | The failure is visible and retryable. It does not create a successful empty snapshot. |
+| Host persistence after a successful non-empty read | The state is ready and exposes the successful snapshot. |
+| Host persistence after a successful empty read | The state is ready and empty, not unavailable. |
+| Host persistence when a refresh fails after success | The last successful snapshot remains visible as stale data and the refresh error is exposed. |
+
+The plugin-configuration list projects these states without changing their meaning. It remains blank while idle or loading, distinguishes unavailability and an initial retryable failure from a successful empty result, renders an empty result only after success, and retains stale cards while exposing a refresh error.
 
 ## Acceptance
 
-- `dsh.sch246.top` resolves to the host Tailscale address and nginx proxies it to `127.0.0.1:3082`.
-- The composed `web` profile contains `connection.config.authMode: none`, `connection.config.remoteSettingsAccess: read-write`, and preserves `ctx.webRuntime.trustedHosts`.
-- Bare index, HTTP API, and WebSocket requests admitted by the trust checks do not require a cookie.
+- The real deployment entry resolves through Tailscale and nginx proxies it to the loopback-only Harness listener.
+- The composed Web profile explicitly selects `authMode: none` and `remoteSettingsAccess: read-write` while preserving its trusted Host authorities.
+- The page, HTTP requests, and WebSocket requests admitted by the trust checks do not require a launch token or browser cookie.
 - Untrusted Host, mismatched Origin, and cross-site Fetch Metadata remain 403.
-- Remote settings remain unavailable by default; the explicit policy grants read-write persistence without changing `isLoopback` or Host ownership.
-- The Settings Plugins page reports a localized unavailable state when its terminal client plane is absent, preserves its idle/loading and ready-empty states, and retains stale cards after a refresh failure.
+- Remote settings are unavailable without the explicit grant and use Host persistence with the grant, without reclassifying the browser as loopback.
+- The settings and plugin-configuration views satisfy every row of the settings state matrix, including retry after an initial failure and stale-card retention with a visible refresh error.
 
-## Constraints
+## Constraints and permissions
 
 - Do not expose the trusted network listener outside the independently enforced admission policy while `authMode: none` or remote settings read-write access is active.
 - Do not publish or push this package without explicit authority.
-- Restarting `dsh-web` is a separate deployment action.
+- Restarting the deployed service is a separate authorized action.

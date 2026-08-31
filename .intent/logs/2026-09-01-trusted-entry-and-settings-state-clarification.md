@@ -1,0 +1,9 @@
+# Trusted entry and settings state clarification
+
+The user confirmed that every intended browser reaches this deployment through the Tailscale trusted network and nginx reverse proxy. These layers provide admission before Harness, so admitted callers must not face a second browser credential. Disabling that credential does not authorize weakening Host, Origin, Fetch Metadata, or other request-trust checks. Remote settings remain a separate explicit policy: trusted-network admission alone does not grant them.
+
+This is an intent clarification for alpha.2. The alpha.1 realization lock and its Git-private installation receipt bind the earlier state, source, and target evidence; neither applies to alpha.2. They remain historical evidence only. Alpha.2 has no active or candidate realization until the revised state is recomposed against the current Host and accepted through the real reverse-proxy entry.
+
+The prior satisfactory settings behavior supplies the semantic distinctions that the earlier state omitted. Memory persistence is terminally unavailable and performs no Host settings activity. Host persistence starts without a successful snapshot: it is idle before a read, loading during the read, and exposes a retryable error if the first read fails instead of reporting a successful empty configuration. A successful read is ready even when it contains no configurable entries. When a later refresh fails, the last successful snapshot remains visible and the refresh error is exposed.
+
+The plugin-configuration list follows the same facts. Idle and loading do not render an empty-configuration claim; terminal unavailability and an initial read failure remain distinguishable; a successful empty result may render the empty state; and a refresh failure retains stale cards while making the failure visible.

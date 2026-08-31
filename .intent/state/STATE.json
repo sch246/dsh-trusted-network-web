@@ -1,20 +1,45 @@
 {
-  "schema": "meta-intent-state/0.1",
-  "package": "dsh-trusted-network-web",
-  "status": "realized-local",
-  "intent": "Expose a reverse-proxied trusted network Web entry without a second browser-cookie challenge and explicitly allow remote settings read-write access while retaining request trust checks.",
-  "authorities": {
-    "networkAdmission": ["private-network", "firewall", "reverse-proxy"],
-    "currentNetworkRealization": ["tailscale", "ufw", "iptables", "nginx"],
-    "requestTrust": "@deepseek-ai/dsh-client-connection",
-    "settingsAccess": "@deepseek-ai/dsh-client-connection",
-    "profile": "@dsh-external/dsh-trusted-network-web"
+  "$schema": "meta-intent/0.2/state",
+  "id": "dsh-trusted-network-web",
+  "revision": "0.1.0-draft.1",
+  "status": "draft",
+  "document": "STATE.md",
+  "logs": [
+    "../logs/2026-08-31-tailscale-browser-admission.md",
+    "../logs/2026-08-31-trusted-network-web-generalization.md",
+    "../logs/2026-09-01-trusted-entry-and-settings-state-clarification.md"
+  ],
+  "protocol": {
+    "id": "meta-intent",
+    "revision": "0.2",
+    "package": "meta-intent",
+    "uri": "https://github.com/sch246/meta-intent.git",
+    "lock": "locks/protocol-0.2/LOCK.json",
+    "artifactDigest": "sha256:a5ce1e0acacac0e313f3f281256cd79d5d6aa2ba6cf7a5e62af7a385df2539fe"
   },
-  "artifacts": [
-    "cordis.patch.yml",
-    "patches/deepseek-harness.patch",
-    "patches/deepseek-harness.tailscale-v1.patch",
-    "scripts/setup.sh",
-    "scripts/uninstall.sh"
-  ]
+  "resources": [
+    {
+      "id": "source.dsh-trusted-network-web-alpha1",
+      "kind": "git-repository",
+      "uri": "https://github.com/sch246/dsh-trusted-network-web.git",
+      "revision": "ed9b1e4f1badb10f5cf3c561e2d2a28884b72d6e",
+      "scope": "immutable alpha.1 source and satisfactory behavior evidence for alpha.2 recomposition; not an alpha.2 realization"
+    },
+    {
+      "id": "target.deepseek-harness-alpha1-baseline",
+      "kind": "git-repository",
+      "uri": "https://github.com/deepseek-ai/deepseek-harness.git",
+      "revision": "cd5ef8148158c3a752a658978873241fdf8e2bbc",
+      "scope": "alpha.1 target baseline evidence; alpha.2 recomposition must investigate the current target"
+    },
+    {
+      "id": "target.deepseek-harness",
+      "kind": "git-repository",
+      "uri": "https://github.com/deepseek-ai/deepseek-harness.git",
+      "revision": "0a53fb55bea101816fa226bb964ae2bed71c343b",
+      "scope": "pending alpha.2 recomposition target; no realization is accepted"
+    }
+  ],
+  "activeLocks": [],
+  "candidateLocks": []
 }
