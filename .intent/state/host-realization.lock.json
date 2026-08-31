@@ -7,7 +7,7 @@
   },
   "patch": {
     "path": "patches/deepseek-harness.patch",
-    "sha256": "299310b13aca847a0baa0bb9da219b0de87d03a5e3e7667205d477b60e026202"
+    "sha256": "770fd2d709df2637fbee4ad67ab3b09772d3eff5511bcacef708ce2d41750a59"
   },
   "profile": {
     "name": "web",

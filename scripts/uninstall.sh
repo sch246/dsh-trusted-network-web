@@ -36,5 +36,7 @@ else
 fi
 
 git -C "$CHECKOUT" apply --reverse "$PATCH"
+(cd "$CHECKOUT" && ./node_modules/.bin/tsx scripts/verify-translation-pairing.ts \
+  --write docs/config-catalog.md)
 rm "$STATE_FILE"
 echo "uninstall: removed the bundle and exact owned Host patch; restart dsh-web to activate"

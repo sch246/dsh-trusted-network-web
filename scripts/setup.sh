@@ -53,6 +53,8 @@ fi
 
 write_receipt false
 
+(cd "$CHECKOUT" && ./node_modules/.bin/tsx scripts/verify-translation-pairing.ts \
+  --write docs/config-catalog.md)
 (cd "$CHECKOUT" && pnpm exec vitest run \
   packages/client/connection/tests/node-half.host.spec.ts \
   packages/host/frontend-static/tests/frontend-static.spec.ts \
