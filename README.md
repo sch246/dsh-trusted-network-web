@@ -1,8 +1,10 @@
-# dsh-tailscale-web
+# dsh-trusted-network-web
 
-Machine-local deployment package for `dsh.sch246.top`. It disables the DeepSeek Harness browser-cookie challenge only after Connection's Host, Origin, and Fetch Metadata checks. Network admission remains owned by the host firewall, Tailscale, and nginx; nginx proxies only to the loopback Harness listener.
+Deployment package for a reverse-proxied DeepSeek Harness Web entry whose callers are admitted by an independently enforced trusted network policy. It disables the Harness browser-cookie challenge only after Connection's Host, Origin, and Fetch Metadata checks and explicitly grants remote settings read-write access. Network admission remains outside the package; Tailscale, UFW, iptables, and nginx are evidence for the current machine, not package prerequisites.
 
-The package contributes a late `connection` Bundle row and owns the compatible Harness Host seam in `patches/deepseek-harness.patch`. `scripts/setup.sh` records the exact patch digest and ownership in the Harness Git directory. Uninstall refuses to reverse a missing, foreign, or drifted patch.
+The package contributes a late `connection` Bundle row and owns the compatible Harness Host seam in `patches/deepseek-harness.patch`. `scripts/setup.sh` records its exact digest and ownership as `dsh-trusted-network-web.patch-state` in the Harness Git directory. Uninstall refuses to reverse a missing, foreign, or drifted patch.
+
+Setup also migrates an exact installation of the former `@dsh-external/dsh-tailscale-web` identity. It verifies the frozen old patch and receipt, applies only the old-to-new Host delta, replaces the old profile package with this package, and leaves only the new receipt. Foreign, incomplete, or drifted old installations fail closed.
 
 ```bash
 DSH_CHECKOUT=/root/deepseek-harness DSH_PROFILE=web bash scripts/setup.sh

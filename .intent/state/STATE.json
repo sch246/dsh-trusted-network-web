@@ -1,16 +1,19 @@
 {
   "schema": "meta-intent-state/0.1",
-  "package": "dsh-tailscale-web",
+  "package": "dsh-trusted-network-web",
   "status": "realized-local",
-  "intent": "Admit the Tailscale-protected reverse proxy without a second browser-cookie challenge while retaining request trust checks.",
+  "intent": "Expose a reverse-proxied trusted network Web entry without a second browser-cookie challenge and explicitly allow remote settings read-write access while retaining request trust checks.",
   "authorities": {
-    "networkAdmission": ["tailscale", "ufw", "iptables", "nginx"],
+    "networkAdmission": ["private-network", "firewall", "reverse-proxy"],
+    "currentNetworkRealization": ["tailscale", "ufw", "iptables", "nginx"],
     "requestTrust": "@deepseek-ai/dsh-client-connection",
-    "profile": "@dsh-external/dsh-tailscale-web"
+    "settingsAccess": "@deepseek-ai/dsh-client-connection",
+    "profile": "@dsh-external/dsh-trusted-network-web"
   },
   "artifacts": [
     "cordis.patch.yml",
     "patches/deepseek-harness.patch",
+    "patches/deepseek-harness.tailscale-v1.patch",
     "scripts/setup.sh",
     "scripts/uninstall.sh"
   ]

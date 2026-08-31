@@ -1,6 +1,8 @@
-# Admission is enforced by the host firewall and Tailscale-facing nginx.
+# Admission is enforced by an independently managed private network, firewall,
+# and reverse proxy before requests reach Harness.
 # Connection still checks Host, Origin, and Fetch Metadata before dispatch.
 - id: connection
   config:
     trustedHosts: !!js ctx.webRuntime.trustedHosts
     authMode: none
+    remoteSettingsAccess: read-write
