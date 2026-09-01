@@ -64,7 +64,7 @@ write_receipt() {
     echo "host_head=$(git -C "$CHECKOUT" rev-parse HEAD)"
     echo "profile=$PROFILE"
     echo "bundle=$PACKAGE_NAME"
-    echo "regions=connection.auth-mode,connection.index-trust,connection.remote-settings-access,connection.client-settings-persistence,gateway.remote-host-settings-persistence,settings.describe-state,settings.plugins-state"
+    echo "regions=connection.auth-mode,connection.index-trust,connection.remote-settings-access,connection.client-settings-persistence,gateway.remote-host-settings-persistence,gateway.websocket-heartbeat,settings.describe-state,settings.plugins-state"
   } > "$temporary"
   mv "$temporary" "$STATE_FILE"
 }
@@ -150,6 +150,10 @@ if ! grep -Eq '^[[:space:]]+authMode: none[[:space:]]*$' "$CONFIG_DUMP"; then
 fi
 if ! grep -Eq '^[[:space:]]+remoteSettingsAccess: read-write[[:space:]]*$' "$CONFIG_DUMP"; then
   echo "setup: composed profile did not select remoteSettingsAccess: read-write" >&2
+  exit 1
+fi
+if ! grep -Eq '^[[:space:]]+websocketHeartbeatIntervalMs: 30000[[:space:]]*$' "$CONFIG_DUMP"; then
+  echo "setup: composed profile did not select the reverse-proxy WebSocket heartbeat interval" >&2
   exit 1
 fi
 

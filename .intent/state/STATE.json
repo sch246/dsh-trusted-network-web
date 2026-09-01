@@ -1,13 +1,14 @@
 {
   "$schema": "meta-intent/0.2/state",
   "id": "dsh-trusted-network-web",
-  "revision": "0.1.0-draft.1",
+  "revision": "0.1.0-draft.2",
   "status": "draft",
   "document": "STATE.md",
   "logs": [
     "../logs/2026-08-31-tailscale-browser-admission.md",
     "../logs/2026-08-31-trusted-network-web-generalization.md",
-    "../logs/2026-09-01-trusted-entry-and-settings-state-clarification.md"
+    "../logs/2026-09-01-trusted-entry-and-settings-state-clarification.md",
+    "../logs/2026-09-01-reverse-proxy-websocket-heartbeat.md"
   ],
   "protocol": {
     "id": "meta-intent",

@@ -11,6 +11,7 @@ Allow users admitted by the independently enforced trusted network to open the r
 - `authMode: none` removes only the launch-token and browser-cookie challenge. It does not bypass or weaken request-trust rejection for the page, HTTP traffic, or WebSocket traffic.
 - `remoteSettingsAccess` alone controls settings persistence for a non-loopback browser. Its default leaves remote settings unavailable; `read-write` selects Host persistence without changing locality, Host ownership, or request admission.
 - Network admission remains external to this package. The current deployment uses Tailscale, host firewall policy, and nginx before a loopback-only Harness listener.
+- On a reverse-proxied deployment, the Gateway Ping cadence and Pong deadline must tolerate the observed network path and reconnect opening load. The current Tailscale, DERP and nginx realization uses a 30-second heartbeat interval so a large Session opening snapshot cannot cause the default two-second deadline to terminate an otherwise recovering connection.
 
 ## Settings state matrix
 
@@ -31,6 +32,7 @@ The plugin-configuration list projects these states without changing their meani
 - The real deployment entry resolves through Tailscale and nginx proxies it to the loopback-only Harness listener.
 - The composed Web profile explicitly selects `authMode: none` and `remoteSettingsAccess: read-write` while preserving its trusted Host authorities.
 - The page, HTTP requests, and WebSocket requests admitted by the trust checks do not require a launch token or browser cookie.
+- The real browser remains connected while reopening the restored Session set and a long current Session; the Gateway does not enter a heartbeat-timeout reconnect loop under that observed opening load.
 - Untrusted Host, mismatched Origin, and cross-site Fetch Metadata remain 403.
 - Remote settings are unavailable without the explicit grant and use Host persistence with the grant, without reclassifying the browser as loopback.
 - The settings and plugin-configuration views satisfy every row of the settings state matrix, including retry after an initial failure and stale-card retention with a visible refresh error.
