@@ -40,5 +40,6 @@ The plugin-configuration list projects these states without changing their meani
 ## Constraints and permissions
 
 - Do not expose the trusted network listener outside the independently enforced admission policy while `authMode: none` or remote settings read-write access is active.
+- Generated catalogs and translation-pairing records are recomputed from the composed Host. They are not static patch ownership and must not make an otherwise exact installation receipt drift immediately after setup.
 - Do not publish or push this package without explicit authority.
 - Restarting the deployed service is a separate authorized action.

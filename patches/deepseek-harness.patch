@@ -358,18 +358,6 @@ index 867b23202f2e15701d72dd5e11cbe6ff2346ef11..eddf0cd0c3f8861567abbb209d3d3ee0
  
  **凭据弹窗复用既有编辑器与写入边界。** Models 联接仍负责判断是否已有任意可用提供方。当 DeepSeek 官方引用可写但缺失时，`ProviderEditor` 以仅凭据模式渲染在共用弹窗中。它校验密钥并调用既有 `credentials.set`，不会修改提供方设置。「保存并继续」会等待写入与就绪状态刷新；「稍后配置」只完成协调器当前这一轮。
  
-diff --git a/docs/config-catalog.i18n.yaml b/docs/config-catalog.i18n.yaml
-index 0eaec1e2927bb02ccc2475f29d33428744996628..fd63184517d3f24f1abca509fbc30bc4ccc3a2e4 100644
---- a/docs/config-catalog.i18n.yaml
-+++ b/docs/config-catalog.i18n.yaml
-@@ -2,5 +2,5 @@
- # side as of the last confirmed-consistent state. Both languages carry equal authority;
- # after editing either side, bring the other along and re-record with:
- #   pnpm run verify-translation-pairing --write docs/config-catalog.md
--config-catalog.md: c01b1dadbe29e7ca044aa47990edac575850cacf
--config-catalog.zh.md: bdcf6fca49b9cc3832d9f25eb85264fb33e0ef89
-+config-catalog.md: 7d24744d1c3c2b7e93c3cca2bfded569777888d4
-+config-catalog.zh.md: a08e93862000bcf4bcc9aad37ddabeebc3f4f426
 diff --git a/docs/config-catalog.md b/docs/config-catalog.md
 index c01b1dadbe29e7ca044aa47990edac575850cacf..7d24744d1c3c2b7e93c3cca2bfded569777888d4 100644
 --- a/docs/config-catalog.md
