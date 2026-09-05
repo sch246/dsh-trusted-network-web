@@ -1,6 +1,10 @@
 # dsh-trusted-network-web state
 
-Status: alpha.2 draft. The clarified state awaits recomposition against the current Host and acceptance through the real Tailscale and nginx entry. The alpha.1 realization lock and installation receipt are historical evidence, not active or candidate realizations of this revision.
+Status: alpha.2 draft with recorded setup and heartbeat investigation, but incomplete acceptance through the real Tailscale and nginx entry. The September 2 pairing-drift log establishes an installation event and its repair requirement; it does not establish complete current deployment acceptance. The alpha.1 realization lock and installation receipt are historical evidence, not active or candidate realizations of this revision.
+
+## Using and maintaining this map
+
+Use this STATE as the installation and maintenance prompt. Its first map is incomplete: investigate the selected Host and learn while realizing the desired effects. Update the map when actual user feedback or checked environmental facts change a route, requirement or evidence limit; do not promote an old Agent claim into a user preference. LOG preserves consequential reasons selectively. A realization LOCK is optional exact-recovery evidence, not a prerequisite for useful work or acceptance. The selected protocol remains 0.2; the current user's 2026-09-06 direction supersedes a mandatory LOG → STATE → LOCK choreography without rewriting that immutable protocol.
 
 ## Intent
 
@@ -36,6 +40,36 @@ The plugin-configuration list projects these states without changing their meani
 - Untrusted Host, mismatched Origin, and cross-site Fetch Metadata remain 403.
 - Remote settings are unavailable without the explicit grant and use Host persistence with the grant, without reclassifying the browser as loopback.
 - The settings and plugin-configuration views satisfy every row of the settings state matrix, including retry after an initial failure and stale-card retention with a visible refresh error.
+
+## Installation and maintenance route
+
+Select the actual Host checkout, Home and Web profile and inspect its revision, composed Connection/Gateway settings and Git-private ownership receipt. The current [Host patch](../../patches/deepseek-harness.patch) targets alpha.2; the alpha.1 patch exists for exact historical removal. Before activating `authMode: none`, verify that the independently managed admission policy still gates every intended entry and the Harness listener remains loopback-only on this deployment. Scripts do not configure or verify nginx, firewall, Tailscale or systemd.
+
+From this repository root, with the selected checkout's build dependencies installed:
+
+```sh
+DSH_CHECKOUT=/root/deepseek-harness DSH_PROFILE=web bash scripts/setup.sh
+```
+
+[Setup](../../scripts/setup.sh) checks receipt identity/profile and patch applicability, records an incomplete receipt, regenerates config catalog and translation pairing, builds Host contracts and affected Client faces/bundles, adds `@dsh-external/dsh-trusted-network-web` through `dsh plugin`, then checks the composed authentication, remote-settings and heartbeat values. Set `DSH_HOME` for a different Home and check any PATH `dsh`, which takes precedence over the checkout CLI. Check profile dependency/lockfile/link/Bundle agreement as well as the actual trusted Host authorities; the script's value scan is not a network-admission test.
+
+The [Bundle](../../cordis.patch.yml) overrides existing `connection` and `typert-gateway` rows; it is not another server or browser plugin. Other profile layers can override those values, so inspect final composition without silently resolving conflicting admission policies by package order. The 30000 ms heartbeat is the observed deployment choice, not a universal network requirement.
+
+For an exact owned alpha.1 installation, run the current uninstall against that still-matching Host before changing the checkout, then install on the selected alpha.2 Host. A remaining `dsh-tailscale-web.patch-state` requires investigating the old package's migration route; current setup explicitly refuses it. Missing, foreign, incomplete or drifted evidence is not permission to force a cross-baseline patch.
+
+On a newer Host, inspect native authentication selection, request-trust rejection, remote-settings persistence, settings read-state projection and heartbeat configuration. Reuse equivalent upstream capabilities and remove covered patch hunks; preserve every trust rejection and settings-state distinction above. Shared generated catalogs and pairing metadata come from the composed source and remain outside static patch ownership.
+
+For a changed realization, build/typecheck the affected faces using setup's commands, then observe the real admitted reverse-proxy entry, request rejection cases, remote-settings grant/no-grant and settings matrix, including initial failure/retry and stale refresh. Reopen the restored Session set and long Session to test heartbeat recovery on the actual network. Narrow checks can support individual failure paths; successful builds and the config scan do not accept these effects. Map-only edits need JSON/link validation, not a network exercise.
+
+## Removal and partial installation
+
+```sh
+DSH_CHECKOUT=/root/deepseek-harness DSH_PROFILE=web bash scripts/uninstall.sh
+```
+
+[Uninstall](../../scripts/uninstall.sh) requires an exact complete owned receipt, removes the Bundle, reverses the matching alpha.1 or alpha.2 source patch and regenerates config/pairing records. It does **not** rebuild reverted Host or browser artifacts: rebuild the affected faces before activating removal, following the corresponding build commands in [setup](../../scripts/setup.sh). Confirm profile resolution and Bundle absence and restored authentication/settings policy through the deployed entry; network admission remains externally owned.
+
+If setup failed after writing `install_complete=false`, uninstall refuses that receipt. Inspect the failed phase and actual source/profile effects, resume the matching setup where possible, or prepare a scoped removal from that evidence. Do not alter the receipt to pretend the installation completed. Preserve unrelated source changes and generated contributions; if another consumer owns the same Host capability, remove this profile policy without claiming that shared capability. Restart remains an authorized deployment action; on the current managed host its command is `systemctl restart dsh-web`.
 
 ## Constraints and permissions
 

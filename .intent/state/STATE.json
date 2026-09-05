@@ -1,14 +1,16 @@
 {
   "$schema": "meta-intent/0.2/state",
   "id": "dsh-trusted-network-web",
-  "revision": "0.1.0-draft.2",
+  "revision": "0.1.0-draft.3",
   "status": "draft",
   "document": "STATE.md",
   "logs": [
     "../logs/2026-08-31-tailscale-browser-admission.md",
     "../logs/2026-08-31-trusted-network-web-generalization.md",
     "../logs/2026-09-01-trusted-entry-and-settings-state-clarification.md",
-    "../logs/2026-09-01-reverse-proxy-websocket-heartbeat.md"
+    "../logs/2026-09-01-reverse-proxy-websocket-heartbeat.md",
+    "../logs/2026-09-02-generated-pairing-receipt-drift.md",
+    "../logs/2026-09-06-installation-maintenance-map.md"
   ],
   "protocol": {
     "id": "meta-intent",
@@ -39,6 +41,13 @@
       "uri": "https://github.com/deepseek-ai/deepseek-harness.git",
       "revision": "0a53fb55bea101816fa226bb964ae2bed71c343b",
       "scope": "pending alpha.2 recomposition target; no realization is accepted"
+    },
+    {
+      "id": "source.installation-map-review",
+      "kind": "git-repository",
+      "uri": "https://github.com/sch246/dsh-trusted-network-web.git",
+      "revision": "864c713ac5a643d351417e4e67e2a080f1a25644",
+      "scope": "source and documentation inspected for the 2026-09-06 installation map; not executed installation or acceptance evidence"
     }
   ],
   "activeLocks": [],
