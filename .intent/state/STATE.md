@@ -2,9 +2,9 @@
 
 Status: alpha.2 draft with recorded setup and heartbeat investigation, but incomplete acceptance through the real Tailscale and nginx entry. The September 2 pairing-drift log establishes an installation event and its repair requirement; it does not establish complete current deployment acceptance. The alpha.1 realization lock and installation receipt are historical evidence, not active or candidate realizations of this revision.
 
-## Using and maintaining this map
+## Map entry
 
-Use this STATE as the installation and maintenance prompt. Its first map is incomplete: investigate the selected Host and learn while realizing the desired effects. Update the map when actual user feedback or checked environmental facts change a route, requirement or evidence limit; do not promote an old Agent claim into a user preference. LOG preserves consequential reasons selectively. A realization LOCK is optional exact-recovery evidence, not a prerequisite for useful work or acceptance. The selected protocol remains 0.2; the current user's 2026-09-06 direction supersedes a mandatory LOG → STATE → LOCK choreography without rewriting that immutable protocol.
+Use the [installation and maintenance route](#installation-and-maintenance-route) and [removal route](#removal-and-partial-installation) for the selected deployment. The existing protocol 0.2 selection remains unchanged.
 
 ## Intent
 
