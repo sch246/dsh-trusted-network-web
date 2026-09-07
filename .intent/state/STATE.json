@@ -1,7 +1,7 @@
 {
   "$schema": "meta-intent/0.2/state",
   "id": "dsh-trusted-network-web",
-  "revision": "0.1.0-draft.3",
+  "revision": "0.1.0-draft.4",
   "status": "draft",
   "document": "STATE.md",
   "logs": [
@@ -10,7 +10,8 @@
     "../logs/2026-09-01-trusted-entry-and-settings-state-clarification.md",
     "../logs/2026-09-01-reverse-proxy-websocket-heartbeat.md",
     "../logs/2026-09-02-generated-pairing-receipt-drift.md",
-    "../logs/2026-09-06-installation-maintenance-map.md"
+    "../logs/2026-09-06-installation-maintenance-map.md",
+    "../logs/2026-09-07-workspace-operations.md"
   ],
   "protocol": {
     "id": "meta-intent",

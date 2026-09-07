@@ -4,10 +4,17 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 PACKAGE_NAME='@dsh-external/dsh-trusted-network-web'
-PROFILE="${DSH_PROFILE:-web}"
-CHECKOUT="${DSH_CHECKOUT:-/root/deepseek-harness}"
-PATCH="$ROOT/patches/deepseek-harness.patch"
-ALPHA1_PATCH="$ROOT/patches/deepseek-harness.alpha1.patch"
+PROFILE="${DSH_PROFILE:?set DSH_PROFILE}"
+CHECKOUT="${DSH_CHECKOUT:?set DSH_CHECKOUT}"
+: "${DSH_HOME:?set DSH_HOME}"
+MODE="${1:---check}"
+if [ "$#" -gt 1 ] || { [ "$MODE" != --check ] && [ "$MODE" != --remove ]; }; then
+  echo "usage: uninstall.sh [--check|--remove]" >&2; exit 1
+fi
+node "$ROOT/scripts/profile.mjs" inspect
+PACKAGE_DIR="$ROOT/packages/dsh-trusted-network-web"
+PATCH="$PACKAGE_DIR/patches/deepseek-harness.patch"
+ALPHA1_PATCH="$PACKAGE_DIR/patches/deepseek-harness.alpha1.patch"
 EXPECTED_ALPHA1_PATCH_SHA='c84826b414263d3c7b11b68c985a959bdfd9ac69ceada40033f6491300cf69e1'
 
 if [ ! -d "$CHECKOUT/packages" ] || ! git -C "$CHECKOUT" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
@@ -53,16 +60,11 @@ if ! git -C "$CHECKOUT" apply --check --reverse "$OWNED_PATCH"; then
   exit 1
 fi
 
-if command -v dsh >/dev/null 2>&1; then
-  dsh plugin --profile "$PROFILE" remove "$PACKAGE_NAME"
-elif [ -f "$CHECKOUT/apps/cli/lib/bin.js" ]; then
-  node "$CHECKOUT/apps/cli/lib/bin.js" plugin --profile "$PROFILE" remove "$PACKAGE_NAME"
-else
-  pnpm --dir "$CHECKOUT" dsh plugin --profile "$PROFILE" remove "$PACKAGE_NAME"
-fi
+if [ "$MODE" = --check ]; then echo "remove: exact owned Host patch verified; no changes made"; exit 0; fi
+node "$ROOT/scripts/profile.mjs" remove --remove
 
 git -C "$CHECKOUT" apply --reverse "$OWNED_PATCH"
-(cd "$CHECKOUT" && pnpm run gen-config-catalog)
-(cd "$CHECKOUT" && pnpm run verify-translation-pairing --write docs/config-catalog.md)
+(cd "$CHECKOUT" && node --import tsx/esm scripts/gen-config-catalog.ts)
+(cd "$CHECKOUT" && node --import tsx/esm scripts/verify-translation-pairing.ts --write docs/config-catalog.md)
 rm "$STATE_FILE"
 echo "uninstall: removed the bundle and exact owned $PATCH_REVISION Host patch; restart dsh-web separately to activate"

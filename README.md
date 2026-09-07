@@ -1,24 +1,17 @@
-# dsh-trusted-network-web
+# dsh-trusted-network-web workspace
 
-Installation and maintenance start at [STATE](.intent/state/STATE.md), including target drift, ownership, removal and evidence limits.
+This repository keeps its independent Git history and intent map. The installable plugin is [packages/dsh-trusted-network-web](packages/dsh-trusted-network-web/README.md); the root is a private development workspace. Begin with [STATE](.intent/state/STATE.md) for effects, target prerequisites, data preservation and Host patch ownership.
 
-Deployment package for a reverse-proxied DeepSeek Harness Web entry whose callers are admitted by an independently enforced trusted network policy. It removes the Harness launch-token and browser-cookie challenge only after Connection's page, HTTP, and WebSocket Host, Origin, and Fetch Metadata checks, explicitly grants remote settings read-write access without classifying the browser as loopback, and gives the Gateway heartbeat enough time for the observed reverse-proxy path and reconnect snapshots. Network admission remains outside the package; Tailscale, UFW, iptables, and nginx are evidence for the current machine, not package prerequisites.
+Set `DSH_CHECKOUT`, `DSH_HOME` and `DSH_PROFILE` explicitly for profile operations. Build uses the selected checkout's prepared declarations and local development tools; prepare dependencies explicitly with `pnpm install --ignore-scripts`. Commands do not install build dependencies automatically.
 
-The package contributes a late `connection` Bundle row and owns the alpha.2 Harness Host seam in `patches/deepseek-harness.patch`. `scripts/setup.sh` records its exact digest and ownership as `dsh-trusted-network-web.patch-state` in the Harness Git directory. Setup regenerates the config catalog and its translation-pairing record from the composed Host, builds the Host contracts, typechecks the affected Host and Client faces, and builds the four affected browser bundles; generated pairing metadata is not part of the static patch. It does not run behavior tests. Uninstall refuses to reverse a missing, foreign, or drifted patch.
+| Entry from this root | Effect |
+| --- | --- |
+| `npm run build` | Build the child package; requires `DSH_CHECKOUT`. A Bundle-only package validates its inputs. |
+| `npm run typecheck` | Check the owning compiler programs. |
+| `npm run setup` | Check the selected profile and, where owned, Host patch. |
+| `npm run setup -- --install` | Install `packages/dsh-trusted-network-web/` through the selected Host CLI and verify profile resolution. |
+| `npm run inspect` | Read dependency, lockfile, resolved path and Bundle state without changing the profile. |
+| `npm run remove` | Check removal state and, where owned, patch applicability. |
+| `npm run remove -- --remove` | Remove the profile package; Host removal rules remain in STATE. |
 
-The alpha.1 and alpha.2 patches target different Host baselines, so setup does not attempt a cross-baseline source migration. `patches/deepseek-harness.alpha1.patch` is retained only so the current uninstall can safely remove an exact owned alpha.1 installation before the Host checkout moves to alpha.2. The former `@dsh-external/dsh-tailscale-web` identity is no longer an alpha.2 package responsibility.
-
-For an existing alpha.1 installation, use the updated package in this order:
-
-```bash
-DSH_CHECKOUT=/root/deepseek-harness DSH_PROFILE=web bash scripts/uninstall.sh
-# Update the Harness checkout to the alpha.2 baseline separately.
-DSH_CHECKOUT=/root/deepseek-harness DSH_PROFILE=web bash scripts/setup.sh
-```
-
-```bash
-DSH_CHECKOUT=/root/deepseek-harness DSH_PROFILE=web bash scripts/setup.sh
-systemctl restart dsh-web
-```
-
-Use `scripts/uninstall.sh` for conservative removal. The scripts never restart the service themselves and never modify nginx, systemd, firewall, or Tailscale configuration.
+The root is not a plugin coordinate. Migrate existing root links with the setup transaction after preparing the child package; update external source/build aliases in their owning repositories. Package versions, npm identities, exports and feature data remain independent. No script restarts a service. Self-owned code is MIT; any `patches/LICENSE` retains the Host excerpts' original MIT notice.

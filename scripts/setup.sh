@@ -4,10 +4,17 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 PACKAGE_NAME='@dsh-external/dsh-trusted-network-web'
-PROFILE="${DSH_PROFILE:-web}"
-CHECKOUT="${DSH_CHECKOUT:-/root/deepseek-harness}"
-PATCH="$ROOT/patches/deepseek-harness.patch"
-ALPHA1_PATCH="$ROOT/patches/deepseek-harness.alpha1.patch"
+PROFILE="${DSH_PROFILE:?set DSH_PROFILE}"
+CHECKOUT="${DSH_CHECKOUT:?set DSH_CHECKOUT}"
+: "${DSH_HOME:?set DSH_HOME}"
+MODE="${1:---check}"
+if [ "$#" -gt 1 ] || { [ "$MODE" != --check ] && [ "$MODE" != --install ]; }; then
+  echo "usage: setup.sh [--check|--install]" >&2; exit 1
+fi
+node "$ROOT/scripts/profile.mjs" inspect
+PACKAGE_DIR="$ROOT/packages/dsh-trusted-network-web"
+PATCH="$PACKAGE_DIR/patches/deepseek-harness.patch"
+ALPHA1_PATCH="$PACKAGE_DIR/patches/deepseek-harness.alpha1.patch"
 EXPECTED_ALPHA1_PATCH_SHA='c84826b414263d3c7b11b68c985a959bdfd9ac69ceada40033f6491300cf69e1'
 TEMP_DIR=''
 
@@ -69,15 +76,6 @@ write_receipt() {
   mv "$temporary" "$STATE_FILE"
 }
 
-run_plugin_cli() {
-  if command -v dsh >/dev/null 2>&1; then
-    (cd "$ROOT" && dsh plugin --profile "$PROFILE" "$@")
-  elif [ -f "$CHECKOUT/apps/cli/lib/bin.js" ]; then
-    (cd "$ROOT" && node "$CHECKOUT/apps/cli/lib/bin.js" plugin --profile "$PROFILE" "$@")
-  else
-    (cd "$ROOT" && pnpm --dir "$CHECKOUT" dsh plugin --profile "$PROFILE" "$@")
-  fi
-}
 
 if [ -f "$STATE_FILE" ]; then
   RECORDED_SHA="$(receipt_value "$STATE_FILE" patch_sha256)"
@@ -110,6 +108,7 @@ elif git -C "$CHECKOUT" apply --check --reverse "$ALPHA1_PATCH" >/dev/null 2>&1;
   echo "setup: alpha.1 Host patch is present without its ownership receipt; refusing cross-baseline replacement" >&2
   exit 1
 elif git -C "$CHECKOUT" apply --check "$PATCH"; then
+  if [ "$MODE" = --check ]; then echo "setup: Host patch is applicable; no changes made"; exit 0; fi
   git -C "$CHECKOUT" apply "$PATCH"
   PATCH_APPLIED_BY_SETUP=true
 else
@@ -117,11 +116,14 @@ else
   exit 1
 fi
 
+if [ "$MODE" = --check ]; then echo "setup: Host patch is present; no changes made"; exit 0; fi
+
 write_receipt false
 
-(cd "$CHECKOUT" && pnpm run gen-config-catalog)
-(cd "$CHECKOUT" && pnpm run verify-translation-pairing --write docs/config-catalog.md)
-(cd "$CHECKOUT" && pnpm run build:lib:host)
+(cd "$CHECKOUT" && node --import tsx/esm scripts/gen-config-catalog.ts)
+(cd "$CHECKOUT" && node --import tsx/esm scripts/verify-translation-pairing.ts --write docs/config-catalog.md)
+(cd "$CHECKOUT" && node --max-old-space-size=4096 ./node_modules/typescript/bin/tsc -b tsconfig.host.json)
+(cd "$CHECKOUT" && node ./node_modules/tsdown/dist/run.mjs --env.DSH_BUILD_FACE host)
 (cd "$CHECKOUT" && node ./node_modules/typescript/bin/tsc -b \
   packages/client/connection/tsconfig.host.json \
   packages/client/connection/tsconfig.client.json \
@@ -129,21 +131,20 @@ write_receipt false
   packages/api/gateway/tsconfig.client.json \
   packages/client/ui-settings/tsconfig.json \
   packages/client/ui-settings-plugins/tsconfig.json)
-(cd "$CHECKOUT" && pnpm exec tsdown --env.DSH_BUILD_FACE client \
+(cd "$CHECKOUT" && node ./node_modules/tsdown/dist/run.mjs --env.DSH_BUILD_FACE client \
   --config packages/client/connection/tsdown.config.ts)
-(cd "$CHECKOUT" && pnpm exec tsdown --env.DSH_BUILD_FACE client \
+(cd "$CHECKOUT" && node ./node_modules/tsdown/dist/run.mjs --env.DSH_BUILD_FACE client \
   --config packages/api/gateway/tsdown.config.ts)
-(cd "$CHECKOUT" && pnpm exec tsdown --env.DSH_BUILD_FACE client \
+(cd "$CHECKOUT" && node ./node_modules/tsdown/dist/run.mjs --env.DSH_BUILD_FACE client \
   --config packages/client/ui-settings/tsdown.config.ts)
-(cd "$CHECKOUT" && pnpm exec tsdown --env.DSH_BUILD_FACE client \
+(cd "$CHECKOUT" && node ./node_modules/tsdown/dist/run.mjs --env.DSH_BUILD_FACE client \
   --config packages/client/ui-settings-plugins/tsdown.config.ts)
 
-run_plugin_cli add .
+node "$ROOT/scripts/profile.mjs" setup --install
 
 TEMP_DIR="$(mktemp -d)"
 CONFIG_DUMP="$TEMP_DIR/composed-config.yml"
-(cd "$CHECKOUT" && pnpm_config_verify_deps_before_run=false \
-  node --import tsx/esm apps/cli/src/bin.ts --profile "$PROFILE" --dump-config) > "$CONFIG_DUMP"
+(cd "$CHECKOUT" && node apps/cli/lib/bin.js --profile "$PROFILE" --dump-config) > "$CONFIG_DUMP"
 if ! grep -Eq '^[[:space:]]+authMode: none[[:space:]]*$' "$CONFIG_DUMP"; then
   echo "setup: composed profile did not select authMode: none" >&2
   exit 1

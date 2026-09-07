@@ -1,0 +1,19 @@
+{
+  "name": "@dsh-external/dsh-trusted-network-web",
+  "version": "0.1.1-alpha.2",
+  "description": "Trusted-network admission and remote settings policy for a reverse-proxied DeepSeek Harness Web profile",
+  "private": true,
+  "type": "module",
+  "files": [
+    "cordis.patch.yml",
+    "README.md",
+    "LICENSE",
+    "patches"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "license": "MIT"
+}
