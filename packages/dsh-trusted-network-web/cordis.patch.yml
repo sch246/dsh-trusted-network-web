@@ -8,7 +8,7 @@
     remoteSettingsAccess: read-write
 
 # The reverse-proxy path and reconnect snapshots can exceed the two-second
-# Gateway default. This value is both the Ping cadence and the Pong deadline.
+# Gateway default. The Host owns Ping cadence and missed-Pong handling.
 - id: typert-gateway
   config:
     websocketHeartbeatIntervalMs: 30000

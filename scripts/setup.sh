@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Install the trusted-network Web bundle and its exact alpha.2 Harness Host seam.
+# Install the trusted-network Web bundle and its exact Harness 0.1.6 contribution.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -15,6 +15,7 @@ node "$ROOT/scripts/profile.mjs" inspect
 PACKAGE_DIR="$ROOT/packages/dsh-trusted-network-web"
 PATCH="$PACKAGE_DIR/patches/deepseek-harness.patch"
 ALPHA1_PATCH="$PACKAGE_DIR/patches/deepseek-harness.alpha1.patch"
+EXPECTED_PATCH_SHA='b6e1fa28a54de419bb42a3aa00ce60c3570d535bde2e687e42656c09628aebf0'
 EXPECTED_ALPHA1_PATCH_SHA='c84826b414263d3c7b11b68c985a959bdfd9ac69ceada40033f6491300cf69e1'
 TEMP_DIR=''
 
@@ -47,6 +48,10 @@ if [ "$ALPHA1_PATCH_SHA" != "$EXPECTED_ALPHA1_PATCH_SHA" ]; then
   echo "setup: frozen alpha.1 Host patch digest is invalid" >&2
   exit 1
 fi
+if [ "$PATCH_SHA" != "$EXPECTED_PATCH_SHA" ]; then
+  echo "setup: Harness 0.1.6 Host patch digest is invalid" >&2
+  exit 1
+fi
 if [ -f "$LEGACY_STATE_FILE" ]; then
   echo "setup: legacy tailscale receipt remains; migrate through the alpha.1 package before installing alpha.2" >&2
   exit 1
@@ -71,7 +76,7 @@ write_receipt() {
     echo "host_head=$(git -C "$CHECKOUT" rev-parse HEAD)"
     echo "profile=$PROFILE"
     echo "bundle=$PACKAGE_NAME"
-    echo "regions=connection.auth-mode,connection.index-trust,connection.remote-settings-access,connection.client-settings-persistence,gateway.remote-host-settings-persistence,gateway.websocket-heartbeat,settings.describe-state,settings.plugins-state"
+    echo "regions=connection.auth-mode,connection.index-trust,connection.remote-settings-access,gateway.remote-host-settings-persistence,settings.persistence-selection,plugin-manager.settings-state"
   } > "$temporary"
   mv "$temporary" "$STATE_FILE"
 }
@@ -87,7 +92,7 @@ if [ -f "$STATE_FILE" ]; then
     [ "$(receipt_value "$STATE_FILE" install_complete)" = true ] &&
     [ "$RECORDED_BUNDLE" = "$PACKAGE_NAME" ] &&
     [ "$RECORDED_PROFILE" = "$PROFILE" ]; then
-    echo "setup: exact alpha.1 installation remains; run this package's uninstall against that Host, update to the alpha.2 Host baseline, then rerun setup" >&2
+    echo "setup: historical installation remains; uninstall against its matching Host before selecting Harness 0.1.6" >&2
     exit 1
   fi
   if [ "$RECORDED_SHA" != "$PATCH_SHA" ] || [ "$RECORDED_BUNDLE" != "$PACKAGE_NAME" ] ||
@@ -101,9 +106,9 @@ if [ -f "$STATE_FILE" ]; then
     exit 1
   fi
   PATCH_APPLIED_BY_SETUP="$RECORDED_OWNED"
-  echo "setup: exact alpha.2 Host patch recorded by the receipt already present"
+  echo "setup: exact Harness 0.1.6 contribution recorded by the receipt already present"
 elif git -C "$CHECKOUT" apply --check --reverse "$PATCH" >/dev/null 2>&1; then
-  echo "setup: exact alpha.2 Host patch already present; preserving external ownership"
+  echo "setup: exact Harness 0.1.6 contribution already present; preserving external ownership"
 elif git -C "$CHECKOUT" apply --check --reverse "$ALPHA1_PATCH" >/dev/null 2>&1; then
   echo "setup: alpha.1 Host patch is present without its ownership receipt; refusing cross-baseline replacement" >&2
   exit 1
@@ -112,7 +117,7 @@ elif git -C "$CHECKOUT" apply --check "$PATCH"; then
   git -C "$CHECKOUT" apply "$PATCH"
   PATCH_APPLIED_BY_SETUP=true
 else
-  echo "setup: alpha.2 Host patch neither applies nor reverses cleanly" >&2
+  echo "setup: Harness 0.1.6 contribution neither applies nor reverses cleanly" >&2
   exit 1
 fi
 
@@ -121,7 +126,7 @@ if [ "$MODE" = --check ]; then echo "setup: Host patch is present; no changes ma
 write_receipt false
 
 (cd "$CHECKOUT" && node --import tsx/esm scripts/gen-config-catalog.ts)
-(cd "$CHECKOUT" && node --import tsx/esm scripts/verify-translation-pairing.ts --write docs/config-catalog.md)
+(cd "$CHECKOUT" && node --import tsx/esm scripts/verify-translation-pairing.ts docs/config-catalog.md)
 (cd "$CHECKOUT" && node --max-old-space-size=4096 ./node_modules/typescript/bin/tsc -b tsconfig.host.json)
 (cd "$CHECKOUT" && node ./node_modules/tsdown/dist/run.mjs --env.DSH_BUILD_FACE host)
 (cd "$CHECKOUT" && node ./node_modules/typescript/bin/tsc -b \
@@ -130,7 +135,7 @@ write_receipt false
   packages/api/gateway/tsconfig.host.json \
   packages/api/gateway/tsconfig.client.json \
   packages/client/ui-settings/tsconfig.json \
-  packages/client/ui-settings-plugins/tsconfig.json)
+  packages/client/ui-plugin-manager/tsconfig.json)
 (cd "$CHECKOUT" && node ./node_modules/tsdown/dist/run.mjs --env.DSH_BUILD_FACE client \
   --config packages/client/connection/tsdown.config.ts)
 (cd "$CHECKOUT" && node ./node_modules/tsdown/dist/run.mjs --env.DSH_BUILD_FACE client \
@@ -138,7 +143,7 @@ write_receipt false
 (cd "$CHECKOUT" && node ./node_modules/tsdown/dist/run.mjs --env.DSH_BUILD_FACE client \
   --config packages/client/ui-settings/tsdown.config.ts)
 (cd "$CHECKOUT" && node ./node_modules/tsdown/dist/run.mjs --env.DSH_BUILD_FACE client \
-  --config packages/client/ui-settings-plugins/tsdown.config.ts)
+  --config packages/client/ui-plugin-manager/tsdown.config.ts)
 
 node "$ROOT/scripts/profile.mjs" setup --install
 
@@ -159,4 +164,4 @@ if ! grep -Eq '^[[:space:]]+websocketHeartbeatIntervalMs: 30000[[:space:]]*$' "$
 fi
 
 write_receipt true
-echo "setup: installed alpha.2 into profile $PROFILE; restart dsh-web separately to activate the Host source change"
+echo "setup: installed for Harness 0.1.6 into profile $PROFILE; activation remains a separate operation"

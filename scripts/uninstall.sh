@@ -15,6 +15,7 @@ node "$ROOT/scripts/profile.mjs" inspect
 PACKAGE_DIR="$ROOT/packages/dsh-trusted-network-web"
 PATCH="$PACKAGE_DIR/patches/deepseek-harness.patch"
 ALPHA1_PATCH="$PACKAGE_DIR/patches/deepseek-harness.alpha1.patch"
+EXPECTED_PATCH_SHA='b6e1fa28a54de419bb42a3aa00ce60c3570d535bde2e687e42656c09628aebf0'
 EXPECTED_ALPHA1_PATCH_SHA='c84826b414263d3c7b11b68c985a959bdfd9ac69ceada40033f6491300cf69e1'
 
 if [ ! -d "$CHECKOUT/packages" ] || ! git -C "$CHECKOUT" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
@@ -26,6 +27,10 @@ PATCH_SHA="$(sha256sum "$PATCH" | awk '{print $1}')"
 ALPHA1_PATCH_SHA="$(sha256sum "$ALPHA1_PATCH" | awk '{print $1}')"
 if [ "$ALPHA1_PATCH_SHA" != "$EXPECTED_ALPHA1_PATCH_SHA" ]; then
   echo "uninstall: frozen alpha.1 Host patch digest is invalid" >&2
+  exit 1
+fi
+if [ "$PATCH_SHA" != "$EXPECTED_PATCH_SHA" ]; then
+  echo "uninstall: Harness 0.1.6 Host patch digest is invalid" >&2
   exit 1
 fi
 STATE_FILE="$(git -C "$CHECKOUT" rev-parse --git-path dsh-trusted-network-web.patch-state)"
@@ -42,7 +47,7 @@ RECORDED_PROFILE="$(sed -n 's/^profile=//p' "$STATE_FILE")"
 RECORDED_BUNDLE="$(sed -n 's/^bundle=//p' "$STATE_FILE")"
 if [ "$RECORDED_SHA" = "$PATCH_SHA" ]; then
   OWNED_PATCH="$PATCH"
-  PATCH_REVISION='alpha.2'
+  PATCH_REVISION='0.1.6'
 elif [ "$RECORDED_SHA" = "$EXPECTED_ALPHA1_PATCH_SHA" ]; then
   OWNED_PATCH="$ALPHA1_PATCH"
   PATCH_REVISION='alpha.1'
@@ -50,7 +55,7 @@ else
   echo "uninstall: receipt names an unknown Host patch digest" >&2
   exit 1
 fi
-if [ "$RECORDED_OWNED" != true ] || [ "$RECORDED_COMPLETE" != true ] ||
+if { [ "$RECORDED_OWNED" != true ] && [ "$RECORDED_OWNED" != false ]; } || [ "$RECORDED_COMPLETE" != true ] ||
   [ "$RECORDED_PROFILE" != "$PROFILE" ] || [ "$RECORDED_BUNDLE" != "$PACKAGE_NAME" ]; then
   echo "uninstall: this setup does not own the exact complete Host patch for profile $PROFILE" >&2
   exit 1
@@ -63,8 +68,10 @@ fi
 if [ "$MODE" = --check ]; then echo "remove: exact owned Host patch verified; no changes made"; exit 0; fi
 node "$ROOT/scripts/profile.mjs" remove --remove
 
-git -C "$CHECKOUT" apply --reverse "$OWNED_PATCH"
-(cd "$CHECKOUT" && node --import tsx/esm scripts/gen-config-catalog.ts)
-(cd "$CHECKOUT" && node --import tsx/esm scripts/verify-translation-pairing.ts --write docs/config-catalog.md)
+if [ "$RECORDED_OWNED" = true ]; then
+  git -C "$CHECKOUT" apply --reverse "$OWNED_PATCH"
+  (cd "$CHECKOUT" && node --import tsx/esm scripts/gen-config-catalog.ts)
+  (cd "$CHECKOUT" && node --import tsx/esm scripts/verify-translation-pairing.ts docs/config-catalog.md)
+fi
 rm "$STATE_FILE"
-echo "uninstall: removed the bundle and exact owned $PATCH_REVISION Host patch; restart dsh-web separately to activate"
+echo "uninstall: removed the bundle; Host contribution $PATCH_REVISION reversed only if setup owned it; rebuild before separate activation"
