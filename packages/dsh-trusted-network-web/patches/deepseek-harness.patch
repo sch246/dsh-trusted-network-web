@@ -3,27 +3,27 @@ index 1460f5a270..c84fd9b72a 100644
 --- a/packages/api/gateway/README.md
 +++ b/packages/api/gateway/README.md
 @@ -47,7 +47,7 @@ Each unary call checks positional arity, constructs the descriptor's exact named
- 
+
  Every unary call resolves to `RemoteResult<T>` — `{ ok: true, value }` or `{ ok: false, error }` — and never rejects for a carrier problem: this face folds an offline carrier into the error branch and answers `gateway/cancelled` when the caller's signal aborts, so no consumer wraps a call to recover one. Only an assembly fault still rejects: wrong arity, an unmounted method, a withdrawn contribution, a missing Context adapter. `error` is a live `RemoteError` instance, so `throw result.error` keeps throw semantics, and `isRemoteFailure(value)` is the one predicate a consumer needs — a caught value it accepts carries a Host code, and anything it rejects is a local fault the caller should let crash. `carrierFailure(endpoint, error)` and `cancelledFailure(endpoint, cause)` build those two folded results, so a test stand-in for this face folds identically.
- 
+
 -`ctx.remote.$host` reads the fixed Host facts as plain values: `home` (undefined until the first ready frame) and `isLoopback`. It is not a store — no subscription, no generation counter — so a consumer that must react to reconnection listens for `connection/reset` instead of polling it.
 +`ctx.remote.$host` reads the fixed Host facts as plain values: `home` (undefined until the first ready frame), `isLoopback`, and Connection's independent `settingsPersistence` selection. It is not a store — no subscription, no generation counter — so a consumer that must react to reconnection listens for `connection/reset` instead of polling it.
- 
+
  `ctx.remote.$stream()` returns a single-consumer `RemoteStream` spanning physical carrier generations. It permits one immediate retry while the Host remains available, otherwise waits for the next connected Host generation, and annotates each item with its physical generation. The domain consumer validates and accepts each generation's opening value; business and protocol failures remain terminal. Every terminal failure leaves this face as a `RemoteError`, including exhausted carrier retries and a generation that ends before its opening value, so a stream consumer discriminates the same way a unary caller does. `RemoteStreamCarrierError` names a retryable physical loss and reaches a domain only as the `carrierFailed` callback argument, never as a terminal outcome. `RemoteSnapshotStream` adds one opening snapshot followed by deltas. `RemoteJournalStream` adds follow-before-page opening, pagination, reconnect catch-up, and gap repair over domain-defined inclusive entry ranges; it removes complete duplicates and rejects gaps, inverted ranges, and partial overlaps. A domain may also carry cursorless notifications: they never advance or repair the durable cursor, and notifications received during gap repair publish only after the replacement page commits. If a newer generation supersedes that repair, held notifications from the superseded generation are discarded with its page. Disposing any stream cancels its requests and resolves after the active iterator is fully stopped.
- 
+
 diff --git a/packages/api/gateway/README.zh.md b/packages/api/gateway/README.zh.md
 index 79ed379faa..bc96cf761a 100644
 --- a/packages/api/gateway/README.zh.md
 +++ b/packages/api/gateway/README.zh.md
 @@ -47,7 +47,7 @@ Host 组合可通过 `registerRemoteEvents()` 注册唯一的应用事件 source
- 
+
  每次一元调用都解析为 `RemoteResult<T>`——`{ ok: true, value }` 或 `{ ok: false, error }`——且绝不因载体问题 reject：本面把断线载体折入错误分支，调用方 signal 中止时答以 `gateway/cancelled`，因此没有消费方需要包一层来兜载体失败。只有装配故障仍会 reject：参数个数不符、方法未挂载、贡献已撤下、缺少 Context 适配器。`error` 是活的 `RemoteError` 实例，所以 `throw result.error` 保持 throw 语义；而 `isRemoteFailure(value)` 是消费方唯一需要的谓词——它认下的捕获值带着 Host 码，它拒绝的一律是本地故障，调用方应当让其崩掉。`carrierFailure(endpoint, error)` 与 `cancelledFailure(endpoint, cause)` 构造这两种折叠结果，测试里的替代实现据此采用相同的折叠方式。
- 
+
 -`ctx.remote.$host` 以普通值读取固定的 Host 事实：`home`（首个 ready 帧之前为 undefined）与 `isLoopback`。它不是存储——没有订阅、没有代次计数——所以需要响应重连的消费方去监听 `connection/reset`，而不是轮询它。
 +`ctx.remote.$host` 以普通值读取固定的 Host 事实：`home`（首个 ready 帧之前为 undefined）、`isLoopback`，以及 Connection 独立选择的 `settingsPersistence`。它不是存储——没有订阅、没有代次计数——所以需要响应重连的消费方去监听 `connection/reset`，而不是轮询它。
- 
+
  `ctx.remote.$stream()` 返回跨越多个物理载体代次的单消费方 `RemoteStream`。Host 仍在线时，它允许一次立即重试；Host 离线时，它等待下一代连接，并为每个流项标注物理代次。领域消费方校验并接受各代次的 opening value；业务与协议错误仍然终止流。一切终态失败离开本面时都是 `RemoteError`，包括重试耗尽和在 opening value 之前就结束的代次，因此流消费方与一元调用方用同一种方式判别。`RemoteStreamCarrierError` 命名的是可重试的物理丢失，它只作为 `carrierFailed` 回调参数到达领域，绝不作为终态结果。`RemoteSnapshotStream` 在此之上规定每代由一个初始快照和后续 delta 组成。`RemoteJournalStream` 基于领域提供的 entry 闭区间提供 follow-before-page、分页、重连追赶与缺口修复；它丢弃完整重复项，并拒绝缺口、倒置区间和部分重叠。领域还可以携带无 cursor 的通知：通知绝不推进或修复持久 cursor，在缺口修复期间收到的通知只会在 replacement page 提交后发布。若更新代次取代该修复，旧代次 held notification 会与其 page 一同丢弃。对任一种流执行 dispose（资源释放）时，系统会取消该流的请求，并在活动 iterator 完全停止后完成资源释放。
- 
+
 diff --git a/packages/api/gateway/src/client/index.ts b/packages/api/gateway/src/client/index.ts
 index 01784c9d68..9fdd73633a 100644
 --- a/packages/api/gateway/src/client/index.ts
@@ -35,7 +35,7 @@ index 01784c9d68..9fdd73633a 100644
 +  /** Settings persistence selected by Connection without changing page locality. */
 +  readonly settingsPersistence: 'host' | 'memory'
  }
- 
+
  declare module '@deepseek-ai/cordis' {
 @@ -192,7 +194,11 @@ class ClientRemoteService extends Service implements ClientRemote {
      // itself changed. isLoopback is fixed for the page lifetime.
@@ -57,16 +57,16 @@ index f72dd40db4..500d05b88d 100644
 @@ -34,7 +34,11 @@ The browser uses HTTP POST for Remote unary calls. API Gateway owns the `/api/re
  <a id="browser-authentication-and-request-trust"></a>
  ## Browser authentication and request trust
- 
+
 -Every Host RPC method and WebSocket stream requires one browser session; there is no method-specific loopback tier. Each process mints a random launch token. `dsh-web-app` prints and opens the ordinary root URL with `?token=...`; `frontend-static` delegates root and index requests to `ctx.connection.authorizeIndex`, which accepts that token only on `GET /`, writes an authority-bound signed cookie, and redirects to clean `/`. A missing, expired, malformed, or wrong-authority cookie returns 401 before RPC dispatch. Static assets remain public. The HTTP carrier accepts no query token outside the root exchange and no Authorization-header token.
 +With the default `authMode: token`, every Host RPC method and WebSocket stream requires one browser session; there is no method-specific loopback tier. Each process mints a random launch token. `dsh-web-app` prints and opens the ordinary root URL with `?token=...`; `frontend-static` delegates root and index requests to `ctx.connection.authorizeIndex`, which accepts that token only on `GET /`, writes an authority-bound signed cookie, and redirects to clean `/`. A missing, expired, malformed, or wrong-authority cookie returns 401 before RPC dispatch. Static assets remain public. The HTTP carrier accepts no query token outside the root exchange and no Authorization-header token.
 +
 +`authMode: none` delegates admission to an independently enforced network policy and removes only the browser credential challenge. Index, HTTP, and WebSocket requests still pass the same Host, Origin, and Fetch Metadata checks. Connection creates no browser signing secret in this mode, and the launch URL carries no token. The deployment owns network admission and listener exposure.
 +
 +`remoteSettingsAccess: read-write` separately grants non-loopback pages Host settings persistence; the default `none` leaves their settings unavailable. Connection injects this selection into the page and exposes `settingsPersistence: 'host' | 'memory'` to Client consumers. Loopback and shell-owned Hosts retain Host persistence. This setting changes neither `isLoopback` nor request admission, and browser authentication alone does not grant it. It selects browser persistence rather than an API method authorization tier.
- 
+
  The cookie signing secret is the owner-scoped `client-connection/browser-session` grant record in `ctx.credentials`. The local provider persists it in `$DSH_HOME/.credentials.yaml`; `BrowserAuth` loads or creates the record during Connection activation and retains the secret in memory, so request authentication is synchronous. Deleting or replacing the record takes effect on the next Connection activation. Cookies carry an absolute issue/expiry interval, defaulting to 30 days through `cookieMaxAgeDays`, and bind the normalized hostname plus port in both their deterministic name and signed payload. They are host-only, `Path=/`, `HttpOnly`, and `SameSite=Strict`; they deliberately omit `Secure` because the shipped server uses loopback HTTP.
- 
+
 diff --git a/packages/client/connection/README.zh.md b/packages/client/connection/README.zh.md
 index 4644dfb230..25eb0d6a5f 100644
 --- a/packages/client/connection/README.zh.md
@@ -74,16 +74,16 @@ index 4644dfb230..25eb0d6a5f 100644
 @@ -34,7 +34,11 @@ kind: "package-reference"
  <a id="browser-authentication-and-request-trust"></a>
  ## 浏览器认证与请求信任
- 
+
 -每个 Host RPC 方法和 WebSocket 流都要求一个浏览器会话，不存在按方法区分的 loopback 层。每个进程生成一个随机启动令牌。`dsh-web-app` 打印并打开带 `?token=...` 的普通根 URL；`frontend-static` 把根路径和 index 请求交给 `ctx.connection.authorizeIndex`，后者只在 `GET /` 接受该令牌，写入绑定 authority 的签名 cookie，再重定向到干净的 `/`。缺失、过期、畸形或 authority 不匹配的 cookie 会在 RPC 分发前得到 401。静态资源保持公开。HTTP 载体不在根路径交换之外接受 query token，也不接受 Authorization header token。
 +默认的 `authMode: token` 要求每个 Host RPC 方法和 WebSocket 流持有一个浏览器会话，不存在按方法区分的 loopback 层。每个进程生成一个随机启动令牌。`dsh-web-app` 打印并打开带 `?token=...` 的普通根 URL；`frontend-static` 把根路径和 index 请求交给 `ctx.connection.authorizeIndex`，后者只在 `GET /` 接受该令牌，写入绑定 authority 的签名 cookie，再重定向到干净的 `/`。缺失、过期、畸形或 authority 不匹配的 cookie 会在 RPC 分发前得到 401。静态资源保持公开。HTTP 载体不在根路径交换之外接受 query token，也不接受 Authorization header token。
 +
 +`authMode: none` 将准入交给独立强制执行的网络策略，只移除浏览器凭据挑战。首页、HTTP 和 WebSocket 请求仍通过相同的 Host、Origin 和 Fetch Metadata 检查。此模式下 Connection 不创建浏览器签名密钥，启动 URL 不携带令牌。部署方负责网络准入和监听器暴露范围。
 +
 +`remoteSettingsAccess: read-write` 独立授予非 loopback 页面 Host 设置持久化能力；默认的 `none` 使这些页面的设置不可用。Connection 将选择注入页面，并向 Client 消费方公开 `settingsPersistence: 'host' | 'memory'`。Loopback 和 shell 所拥有的 Host 保留 Host 持久化。此设置不改变 `isLoopback` 或请求准入，浏览器认证本身也不授予此能力。它选择浏览器持久化方式，不是 API 方法授权层。
- 
+
  cookie 签名密钥是 `ctx.credentials` 中由 `client-connection/browser-session` 拥有的 grant 记录。本地提供方把它持久化到 `$DSH_HOME/.credentials.yaml`；`BrowserAuth` 在 Connection 激活期间加载或创建该记录，并把密钥留在内存中，因此请求认证同步执行。删除或替换该记录会在下一次 Connection 激活时生效。cookie 携带绝对签发与过期区间，`cookieMaxAgeDays` 默认设为 30 天，并在确定性名称与签名 payload 中同时绑定规范化 hostname 和 port。它是 host-only、`Path=/`、`HttpOnly`、`SameSite=Strict`；随附服务器使用 loopback HTTP，因此刻意不设置 `Secure`。
- 
+
 diff --git a/packages/client/connection/src/client/index.ts b/packages/client/connection/src/client/index.ts
 index e9d80a64f4..cdbb58cb71 100644
 --- a/packages/client/connection/src/client/index.ts
@@ -94,7 +94,7 @@ index e9d80a64f4..cdbb58cb71 100644
    __DSH_CONNECTION_RECOVERY__?: unknown
 +  __DSH_REMOTE_SETTINGS_ACCESS__?: unknown
  }
- 
+
  /** Browser location fields used to classify loopback authority. */
 @@ -125,6 +126,8 @@ export interface ConnectionInstallOptions {
    readonly recovery?: ConnectionRecoveryConfig
@@ -103,7 +103,7 @@ index e9d80a64f4..cdbb58cb71 100644
 +  /** Explicit Host grant for settings persistence on non-loopback pages. */
 +  readonly remoteSettingsAccess?: 'none' | 'read-write'
  }
- 
+
  /**
 @@ -138,6 +141,8 @@ export interface ConnectionHandle {
     * ({@link ClientTransportHooks.ownsHost}), or the context is not a browser.
@@ -204,7 +204,7 @@ index d74734e132..1eda507099 100644
 -    return this.browserAuth.isAuthenticated(request) ? undefined : 401
 +    return this.browserAuth === undefined || this.browserAuth.isAuthenticated(request) ? undefined : 401
    }
- 
+
 -  /** Authenticate an index request through the process-token exchange or cookie. */
 +  /** Apply request trust before the selected browser credential policy. */
    authorizeIndex(request: ConnectionIndexRequest, response: ConnectionIndexResponse): boolean {
@@ -216,14 +216,14 @@ index d74734e132..1eda507099 100644
 +    }
 +    return this.browserAuth?.authorizeIndex(request, response) ?? true
    }
- 
+
 -  /** Add this process's launch token to the clean application URL. */
 +  /** Add the process launch token only when browser credentials are required. */
    authenticatedUrl(baseUrl: string): string {
 -    return this.browserAuth.authenticatedUrl(baseUrl)
 +    return this.browserAuth?.authenticatedUrl(baseUrl) ?? baseUrl
    }
- 
+
    /**
 diff --git a/packages/client/connection/src/rpc.ts b/packages/client/connection/src/rpc.ts
 index 9474d72c36..1bd723539c 100644
@@ -231,7 +231,7 @@ index 9474d72c36..1bd723539c 100644
 +++ b/packages/client/connection/src/rpc.ts
 @@ -184,7 +184,8 @@ export interface HostConnectionHandle {
    requestRejection(request: ConnectionTrustRequest): ConnectionRequestRejection
- 
+
    /**
 -   * Authenticate one frontend index request, owning a token redirect or 401.
 +   * Check frontend request trust, then the selected browser credential policy,
@@ -241,7 +241,7 @@ index 9474d72c36..1bd723539c 100644
     * @returns true only when the frontend may serve index.html.
 @@ -192,7 +193,7 @@ export interface HostConnectionHandle {
    authorizeIndex(request: ConnectionIndexRequest, response: ConnectionIndexResponse): boolean
- 
+
    /**
 -   * Add the fresh process token to an ordinary Web application URL.
 +   * Add the fresh process token when browser credentials are required.
@@ -253,7 +253,7 @@ index 084f037135..b5a0940353 100644
 --- a/packages/client/connection/tests/client-apply.client.spec.ts
 +++ b/packages/client/connection/tests/client-apply.client.spec.ts
 @@ -131,7 +131,24 @@ describe('connection client apply', () => {
- 
+
    it('reports non-loopback page authority through the connection handle', async () => {
      ;(globalThis as Win).location = { hostname: '192.0.2.20' }
 -    expect((await mount()).isLoopback).toBe(false)
@@ -276,33 +276,33 @@ index 084f037135..b5a0940353 100644
 +    expect(() => { apply(ctx) }).toThrow('remoteSettingsAccess must be none or read-write')
 +    expect(ctx.get('connection')).toBeUndefined()
    })
- 
+
    it('requires one generation source and ignores a stale source disposer', async () => {
 diff --git a/packages/client/ui-plugin-manager/README.md b/packages/client/ui-plugin-manager/README.md
 index e7128dd214..7b69bbc7b6 100644
 --- a/packages/client/ui-plugin-manager/README.md
 +++ b/packages/client/ui-plugin-manager/README.md
 @@ -45,6 +45,8 @@ A row's switch on the bundle's page calls `pluginManager.setPluginEnabled`, whic
- 
+
  ### Configuration pages
- 
+
 +The page reads configuration availability from the shared Settings mirror. It shows no empty result before a successful read, distinguishes unavailable settings from an initial failure with Retry, and keeps the last configuration cards visible alongside a refresh error. These states are independent of the installed-bundle inventory.
 +
  A plugin that carries its own configuration renders it on this page rather than in Settings, through three slots the page declares: `plugins.item` (list) for an official plugin, listed in the Official group by its `label`; `plugins.bundle.config` (keyed by the bundle's package name) for a bundle's own configuration, shown on the bundle's page between its description and its rows; and `plugins.row.config` (keyed by `<package name>#<row id>`) for one row's configuration, which gives that row a **Configure** control opening the row's page. The page asks every entry for two views through its owner props: `view: 'summary'` for the one-liner under the title, `view: 'page'` for the form with its own save control. Only a save writes: the page draws the title, icon, and crumb, and the entry's form drops its staged edits when the page is left. The four host-plane pages the installation ships — the shell executor, the agent loop, subagent model selection, and the DeepSeek search provider — come from [ui-settings-plugins](../ui-settings-plugins/README.md), registered while the Host serves their namespaces. A bundle's browser half registers the same way:
- 
+
  ```tsx ignore-check
 diff --git a/packages/client/ui-plugin-manager/README.zh.md b/packages/client/ui-plugin-manager/README.zh.md
 index ff7706f1d9..2154a1d5aa 100644
 --- a/packages/client/ui-plugin-manager/README.zh.md
 +++ b/packages/client/ui-plugin-manager/README.zh.md
 @@ -45,6 +45,8 @@ Agent Teams、Agent Teams Web UI 和 Auto Authorization Review 三个包使用
- 
+
  ### 配置页
- 
+
 +页面从共享 Settings 镜像读取配置可用性。成功读取前不显示空结果，区分设置不可用与带「重试」的首次读取失败，并在刷新错误旁保留上次的配置卡片。这些状态独立于已安装组合包清单。
 +
  自带配置的插件把配置渲染在本页而不是设置里，通过本页声明的三个 slot：`plugins.item`（list）用于官方插件，按其 `label` 列在官方分组里；`plugins.bundle.config`（以组合包的包名为键）用于组合包自己的配置，显示在组合包页面的描述与行之间；`plugins.row.config`（以 `<包名>#<行 id>` 为键）用于某一行的配置，这一行由此多出一个**配置**控件，打开该行自己的页面。页面通过 owner props 向每个条目索取两种视图：`view: 'summary'` 是标题下的一句话简介，`view: 'page'` 是带自己保存控件的表单。只有保存才写入：页面负责画标题、图标与面包屑，条目的表单在离开页面时丢弃暂存的修改。安装随附的四个宿主平面配置页——shell 执行器、agent loop、subagent 模型选择、DeepSeek 搜索提供方——来自 [ui-settings-plugins](../ui-settings-plugins/README.zh.md)，在 Host 服务其命名空间期间注册。组合包的浏览器半侧用同样的方式注册：
- 
+
  ```tsx ignore-check
 diff --git a/packages/client/ui-plugin-manager/package.json b/packages/client/ui-plugin-manager/package.json
 index a999a0c537..10cd3d9fa7 100644
@@ -346,7 +346,7 @@ index a7cec19607..cedf8a21d4 100644
 +    hooks: { settings: HostObservable<SettingsMirrorSnapshot> }
 +    retrySettings: () => void
 +  }>
- 
+
  /** The page's slot renderer, narrowed to the configuration slots. */
  type RenderConfig = PluginManagerPageProps['renderSlot']
 @@ -841,6 +846,7 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
@@ -396,11 +396,11 @@ index 1e2c9a60b1..b037a01676 100644
  import type {} from '@deepseek-ai/dsh-plugin-manager/types'
 @@ -47,7 +48,7 @@ export const NS = 'pluginManager'
  export const PANEL_ID = 'plugins' as MainPanelId
- 
+
  /** Services required by the sidebar registration and the Remote methods; the inventory says whether the Host manages a profile. */
 -export const inject = ['slots', 'locale', 'remote', 'remote.pluginManager', 'remote.pluginInventory']
 +export const inject = ['slots', 'locale', 'remote', 'remote.pluginManager', 'remote.pluginInventory', 'settingsScope']
- 
+
  /**
   * Contribute the Plugins entry to the sidebar with the management page it
 @@ -80,11 +81,19 @@ export function apply(ctx: ClientContext): void {
@@ -472,15 +472,15 @@ index af7da41774..3ff2c13b10 100644
 +  await ctx.plugin({ apply: settingsApply, inject: settingsInject }).await()
    return { ctx, slots: ctx.get('slots') as SlotRegistry, locale, list, remote }
  }
- 
+
 @@ -53,7 +56,7 @@ describe('ui-plugin-manager browser plugin', () => {
    })
- 
+
    it('declares only the services the page and its Remote methods use', () => {
 -    expect(inject).toEqual(['slots', 'locale', 'remote', 'remote.pluginManager', 'remote.pluginInventory'])
 +    expect(inject).toEqual(['slots', 'locale', 'remote', 'remote.pluginManager', 'remote.pluginInventory', 'settingsScope'])
    })
- 
+
    it('registers the sidebar entry and its page, which reads the Host only once rendered and follows Host changes', async () => {
 diff --git a/packages/client/ui-plugin-manager/tests/components.client.spec.tsx b/packages/client/ui-plugin-manager/tests/components.client.spec.tsx
 index bca0c579da..17991e1f7d 100644
@@ -493,7 +493,7 @@ index bca0c579da..17991e1f7d 100644
 +import type { SettingsMirrorSnapshot } from '@deepseek-ai/dsh-client-ui-settings/client'
  import { rowKey, type InstallState, type PackageRow, type PackageView, type PluginManagerState } from '../src/client/manager-store.ts'
  import { en, zh, type PluginManagerLocaleKey } from '../src/client/locales.ts'
- 
+
 @@ -60,7 +61,11 @@ const NO_CONFIG: ConfigLedger = { items: [], bundles: new Set(), rows: new Set()
  function renderTab(state: Partial<PluginManagerState> = {}, config: Partial<ConfigLedger> = {}, bodies: SlotBodies = {}) {
    const store = createSnapshotStore<PluginManagerState>({ ...READY, ...state })
@@ -523,7 +523,7 @@ index bca0c579da..17991e1f7d 100644
      setLanguage: (dict: typeof en) => { rerender(<PluginManagerPage {...props} t={translate(dict)} />) },
 @@ -98,6 +105,32 @@ function renderTab(state: Partial<PluginManagerState> = {}, config: Partial<Conf
  }
- 
+
  describe('PluginManagerPage', () => {
 +  it('distinguishes unresolved, unavailable, failed, empty and stale settings', () => {
 +    const { settings, actions } = renderTab()
@@ -586,12 +586,12 @@ index 760b4a4567..39026e8a63 100644
 --- a/packages/client/ui-settings/README.md
 +++ b/packages/client/ui-settings/README.md
 @@ -94,7 +94,7 @@ None; this package neither assembles nor sends a provider request.
- 
+
  These limits define where the settings transport cannot reach; they are current package constraints.
- 
+
 -- **Non-loopback pages get no durable settings** — this Client keeps Host persistence disabled there, so a scope starts `unavailable` and never crosses the wire; every row it backs is inert even though Connection authentication covers the API.
 +- **Remote settings need an explicit grant** — persistence follows `remote.$host.settingsPersistence`, independently of locality and authentication. Without Connection's `remoteSettingsAccess: read-write` grant, a non-loopback page starts `unavailable` and performs no settings reads or writes. Host persistence retains idle/loading, retryable initial failure, successful empty/non-empty views, and stale views with refresh errors.
- 
+
  <a id="dev-note"></a>
  ### Dev Note
 diff --git a/packages/client/ui-settings/README.zh.md b/packages/client/ui-settings/README.zh.md
@@ -599,12 +599,12 @@ index f8e2128d73..f2d6dd2a85 100644
 --- a/packages/client/ui-settings/README.zh.md
 +++ b/packages/client/ui-settings/README.zh.md
 @@ -94,7 +94,7 @@ kind: "package-reference"
- 
+
  这些限制说明设置传输层够不到的地方；它们是当前包约束。
- 
+
 -- **非 loopback 页面没有持久化设置**：本 Client 在那里禁用 Host 持久化，因此 scope 以 `unavailable` 起步且从不跨线路；尽管 Connection 认证覆盖 API，它支撑的每一行仍在那里无效。
 +- **远程设置需要显式授权**：持久化采用 `remote.$host.settingsPersistence`，独立于本地性和认证。没有 Connection 的 `remoteSettingsAccess: read-write` 授权时，非 loopback 页面以 `unavailable` 起步，不读写设置。Host 持久化保留 idle/loading、可重试的首次失败、成功的空或非空视图，以及带刷新错误的旧视图。
- 
+
  <a id="dev-note"></a>
  ### 开发备注
 diff --git a/packages/client/ui-settings/src/client/index.ts b/packages/client/ui-settings/src/client/index.ts
@@ -640,7 +640,7 @@ index 9d5d063dbd..cade4024eb 100644
 @@ -6,16 +6,27 @@ import { SettingsSchemaService } from '../src/client/schema.ts'
  import { SettingsScopeBinder } from '../src/client/settings-scope.ts'
  import { apply as hostApply } from '../src/index.ts'
- 
+
 -function bench() {
 +function bench(persistence: 'host' | 'memory' = 'host', isLoopback = true) {
    const describeCall = vi.fn().mockResolvedValue({
@@ -651,7 +651,7 @@ index 9d5d063dbd..cade4024eb 100644
 +  remote.$host = { home: undefined, isLoopback, settingsPersistence: persistence }
    return { ctx, describeCall, remote, fiber: ctx.plugin({ inject: [...inject], apply }) }
  }
- 
+
  describe('settings domain base plugin', () => {
 +  it.each(['host', 'memory'] as const)('uses explicit %s persistence on a non-loopback page', async (persistence) => {
 +    const { ctx, describeCall, fiber } = bench(persistence, false)
@@ -693,14 +693,14 @@ index 45f7f2c594..e92a8635da 100644
      vi.useFakeTimers()
      try {
 @@ -79,7 +79,7 @@ describe('Host home in the assembled browsing region', () => {
- 
+
        // The ready frame lands: `$host.home` now answers, and the generation is
        // announced through the reset every consumer already listens to.
 -      remote.$host = { home: '/home/u', isLoopback: true }
 +      remote.$host = { home: '/home/u', isLoopback: true, settingsPersistence: 'host' }
        act(() => { runtime.ctx.emit('connection/reset') })
        openHoverCard()
- 
+
 diff --git a/packages/test-support/client-runtime/src/remote.ts b/packages/test-support/client-runtime/src/remote.ts
 index 66e66770dd..c3463169c3 100644
 --- a/packages/test-support/client-runtime/src/remote.ts
@@ -713,7 +713,7 @@ index 66e66770dd..c3463169c3 100644
 +  $host: { home: string | undefined; isLoopback: boolean; settingsPersistence: 'host' | 'memory' } = {
 +    home: undefined, isLoopback: true, settingsPersistence: 'host',
 +  }
- 
+
    /**
     * Register the double as `ctx.remote`, plus one service per scripted
 diff --git a/pnpm-lock.yaml b/pnpm-lock.yaml
