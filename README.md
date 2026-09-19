@@ -2,12 +2,12 @@
 
 This repository keeps its independent Git history and intent map. The installable plugin is [packages/dsh-trusted-network-web](packages/dsh-trusted-network-web/README.md); the root is a private development workspace. Begin with [STATE](.intent/state/STATE.md) for effects, target prerequisites, data preservation and Host patch ownership.
 
-Set `DSH_CHECKOUT`, `DSH_HOME` and `DSH_PROFILE` explicitly for profile operations. Build uses the selected checkout's prepared declarations and local development tools; prepare dependencies explicitly with `pnpm install --ignore-scripts`. Commands do not install build dependencies automatically.
+Set `DSH_CHECKOUT`, `DSH_HOME` and `DSH_PROFILE` explicitly for profile operations. This Bundle has no compiled runtime or build dependencies. Build and typecheck validate its files and the current Host contribution's applicability or exact presence in the selected checkout. Setup requires that checkout's prepared build tools; commands never install them automatically.
 
 | Entry from this root | Effect |
 | --- | --- |
 | `npm run build` | Build the child package; requires `DSH_CHECKOUT`. A Bundle-only package validates its inputs. |
-| `npm run typecheck` | Check the owning compiler programs. |
+| `npm run typecheck` | Check Bundle inputs and Host patch applicability; this package has no compiler program. |
 | `npm run setup` | Check the selected profile and, where owned, Host patch. |
 | `npm run setup -- --install` | Install `packages/dsh-trusted-network-web/` through the selected Host CLI and verify profile resolution. |
 | `npm run inspect` | Read dependency, lockfile, resolved path and Bundle state without changing the profile. |

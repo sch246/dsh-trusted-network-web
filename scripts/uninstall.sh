@@ -15,7 +15,7 @@ node "$ROOT/scripts/profile.mjs" inspect
 PACKAGE_DIR="$ROOT/packages/dsh-trusted-network-web"
 PATCH="$PACKAGE_DIR/patches/deepseek-harness.patch"
 ALPHA1_PATCH="$PACKAGE_DIR/patches/deepseek-harness.alpha1.patch"
-EXPECTED_PATCH_SHA='b6e1fa28a54de419bb42a3aa00ce60c3570d535bde2e687e42656c09628aebf0'
+EXPECTED_PATCH_SHA='a52b3f7dd7a1fdbfa192356a30274d50cce125ac78eaad60fad7ab5f68aa57c4'
 EXPECTED_ALPHA1_PATCH_SHA='c84826b414263d3c7b11b68c985a959bdfd9ac69ceada40033f6491300cf69e1'
 
 if [ ! -d "$CHECKOUT/packages" ] || ! git -C "$CHECKOUT" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
