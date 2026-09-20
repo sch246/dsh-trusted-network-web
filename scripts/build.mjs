@@ -1,8 +1,8 @@
-/** Validate this Bundle and its source contribution against the selected Harness checkout. */
+/** Validate this Bundle and its exact source contribution without producing artifacts. */
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { spawnSync } from 'node:child_process'
+import { managePatch } from './host-patch.mjs'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 const packageDir = path.join(root, 'packages', 'dsh-trusted-network-web')
@@ -17,15 +17,9 @@ if (!checkout || !path.isAbsolute(checkout) || !fs.existsSync(path.join(checkout
 for (const file of manifest.files) {
   if (!fs.existsSync(path.join(packageDir, file))) throw new Error(`Missing package input: ${file}`)
 }
-const patch = path.join(packageDir, 'patches/deepseek-harness.patch')
-const check = (reverse) => spawnSync('git', ['apply', '--check', ...(reverse ? ['--reverse'] : []), patch], {
-  cwd: checkout, encoding: 'utf8',
+const result = managePatch({
+  checkout,
+  patchPath: path.join(packageDir, 'patches/deepseek-harness.patch'),
+  mode: 'check',
 })
-const present = check(true)
-if (present.error) throw present.error
-if (present.status !== 0) {
-  const applicable = check(false)
-  if (applicable.error) throw applicable.error
-  if (applicable.status !== 0) throw new Error(`Host contribution neither applies nor reverses cleanly:\n${applicable.stderr}`)
-}
-console.log(`${manifest.name}: Bundle inputs and selected Host contribution verified; no compiled runtime`)
+console.log(`${manifest.name}: Bundle inputs verified; Host source is ${result.source} (${result.ownership})`)

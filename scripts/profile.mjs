@@ -22,6 +22,23 @@ const checkout = process.env.DSH_CHECKOUT
 if (!fs.existsSync(path.join(checkout, 'packages'))) throw new Error('DSH_CHECKOUT is not a Harness checkout')
 const directory = path.join(process.env.DSH_HOME, 'profiles', profile)
 const packageFile = path.join(directory, 'package.json')
+const cli = path.join(checkout, 'apps/cli/lib/bin.js')
+
+function effectivePolicy() {
+  if (!fs.existsSync(cli)) throw new Error('Build the selected Host CLI before inspecting composed policy')
+  const result = spawnSync(process.execPath, [cli, '--profile', profile, '--dump-config'], {
+    cwd: checkout, encoding: 'utf8', env: process.env,
+  })
+  if (result.error) throw result.error
+  if (result.status !== 0) throw new Error(result.stderr.trim() || 'Unable to inspect composed profile policy')
+  const has = value => new RegExp(`^[\\t ]+${value}[\\t ]*$`, 'm').test(result.stdout)
+  return {
+    authModeNone: has('authMode: none'),
+    remoteSettingsReadWrite: has('remoteSettingsAccess: read-write'),
+    heartbeat30000: has('websocketHeartbeatIntervalMs: 30000'),
+  }
+}
+
 function inspect() {
   const current = fs.existsSync(packageFile) ? JSON.parse(fs.readFileSync(packageFile, 'utf8')) : {}
   const specifier = current.dependencies?.[manifest.name]
@@ -55,26 +72,37 @@ function inspect() {
     bundleCount,
     lockSpecifier: lockEntry?.specifier ?? null, lockVersion: lockEntry?.version ?? null,
     lockMatches, lockError: lockError ?? null,
+    effectivePolicy: status === 'installed' ? effectivePolicy() : null,
   }
   console.log(JSON.stringify(result, null, 2))
   return result
 }
 const mutate = flag === '--install' || flag === '--remove'
+const before = inspect()
+if (before.status === 'inconsistent') {
+  throw new Error('Profile dependency, lockfile, resolution and Bundle disagree; preserve it for inspection')
+}
 if (mutate) {
-  const cli = path.join(checkout, 'apps/cli/lib/bin.js')
   if (!fs.existsSync(cli)) throw new Error('Build the selected Host CLI before profile transactions')
   if (operation === 'setup' && manifest.main && !fs.existsSync(path.join(packageDir, manifest.main))) throw new Error('Run the plugin build before setup --install')
-  const result = spawnSync(process.execPath, [cli, 'plugin', '--profile', profile,
-    operation === 'setup' ? 'add' : 'remove', operation === 'setup' ? packageDir : manifest.name], {
-    cwd: checkout, stdio: 'inherit', env: process.env,
-  })
-  if (result.error) throw result.error
-  if (result.status !== 0) process.exit(result.status ?? 1)
+  const needsMutation = operation === 'setup' ? before.status === 'absent' : before.status === 'installed'
+  if (needsMutation) {
+    const result = spawnSync(process.execPath, [cli, 'plugin', '--profile', profile,
+      operation === 'setup' ? 'add' : 'remove', operation === 'setup' ? packageDir : manifest.name], {
+      cwd: checkout, stdio: 'inherit', env: process.env,
+    })
+    if (result.error) throw result.error
+    if (result.status !== 0) process.exit(result.status ?? 1)
+  }
 }
-const state = inspect()
+const state = mutate ? inspect() : before
 if (mutate && operation === 'setup') {
   if (state.status !== 'installed') {
     throw new Error('Profile dependency, lockfile, resolution and Bundle do not agree with the selected package')
+  }
+  if (!state.effectivePolicy.authModeNone || !state.effectivePolicy.remoteSettingsReadWrite
+    || !state.effectivePolicy.heartbeat30000) {
+    throw new Error('Composed profile does not select credential-free admission, remote settings, and the 30000 ms heartbeat')
   }
 } else if (mutate && state.status !== 'absent') {
   throw new Error('Removed plugin has inconsistent dependency, lockfile, resolution or Bundle state; inspect remaining consumers')

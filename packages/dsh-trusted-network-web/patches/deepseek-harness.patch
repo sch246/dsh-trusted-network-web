@@ -1,5 +1,71 @@
+diff --git a/.agents/notes/implemented/architecture/2026-09-19-independent-web-admission-settings.md b/.agents/notes/implemented/architecture/2026-09-19-independent-web-admission-settings.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..dc0ac2cf4f942c3a073accdf27fd934316769976
+--- /dev/null
++++ b/.agents/notes/implemented/architecture/2026-09-19-independent-web-admission-settings.md
+@@ -0,0 +1,27 @@
++# Agent Note: Independent Web admission and settings persistence
++
++Status: implemented
++
++English | [中文](2026-09-19-independent-web-admission-settings.zh.md)
++
++## Problem
++
++A reverse-proxied Web deployment can already enforce network admission before requests reach its loopback listener. Requiring another browser credential is a separate deployment choice. Remote browser settings also need an explicit persistence choice without pretending the page is local or changing request trust.
++
++## Decision
++
++Connection owns `authMode`, defaulting to `token`. `none` omits the credential challenge and signing-secret initialization. Index, HTTP and WebSocket requests retain the same Host, Origin and Fetch Metadata checks before dispatch. External network admission and listener exposure remain deployment responsibilities.
++
++Connection separately owns `remoteSettingsAccess`, defaulting to `none`. A `read-write` grant selects Host settings persistence for a non-loopback page. The page bootstrap carries the grant; Connection exposes the resolved `settingsPersistence` through Gateway's fixed Host facts. Settings consumes that value while `isLoopback` retains its locality meaning. This is browser persistence policy, not per-method API authorization.
++
++The existing Settings describe mirror remains the only reader and state owner. Plugin Manager subscribes to it directly: unresolved reads are not empty success, an initial error offers retry, unavailable settings are explicit, and a failed refresh retains the last configuration cards with an error. Gateway's existing heartbeat configuration remains the deployment timing control.
++
++## Alternatives considered
++
++**Treat admitted remote pages as loopback.** This would grant unrelated local-only behavior such as opening the Host settings document. Independent persistence preserves those restrictions.
++
++**Carry a second settings mirror or heartbeat implementation in the deployment plugin.** The existing owners already provide the required read states and timing controls. A second implementation would duplicate state, lifecycle and failure handling.
++
++## Consequences
++
++Token authentication and remote settings remain independent opt-ins, and request trust is mandatory in either authentication mode. Network admission cannot be inferred or verified from either setting. The deployment must observe its actual reverse-proxy entry and reconnect load; local tests and browser loading do not establish that external policy.
+diff --git a/.agents/notes/implemented/architecture/2026-09-19-independent-web-admission-settings.zh.md b/.agents/notes/implemented/architecture/2026-09-19-independent-web-admission-settings.zh.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..67eaa394679ec580a2ea98237a7925541a79f4a7
+--- /dev/null
++++ b/.agents/notes/implemented/architecture/2026-09-19-independent-web-admission-settings.zh.md
+@@ -0,0 +1,27 @@
++# Agent Note: 独立的 Web 准入与设置持久化
++
++Status: implemented
++
++[English](2026-09-19-independent-web-admission-settings.md) | 中文
++
++## 问题
++
++反向代理的 Web 部署可以在请求到达 loopback 监听器前强制执行网络准入。是否额外要求浏览器凭据是独立的部署选择。远程浏览器设置也需要显式选择持久化方式，而不把页面伪装为本地或改变请求信任。
++
++## 决策
++
++Connection 持有 `authMode`，默认是 `token`。`none` 省略凭据挑战和签名密钥初始化。首页、HTTP 与 WebSocket 请求在分派前保留相同的 Host、Origin 和 Fetch Metadata 检查。外部网络准入与监听器暴露范围仍由部署方负责。
++
++Connection 独立持有 `remoteSettingsAccess`，默认是 `none`。`read-write` 授权为非 loopback 页面选择 Host 设置持久化。页面启动数据携带授权；Connection 通过 Gateway 的固定 Host 信息公开解析后的 `settingsPersistence`。Settings 消费该值，而 `isLoopback` 保留本地性的含义。这是浏览器持久化策略，不是按方法划分的 API 授权。
++
++现有 Settings describe 镜像仍是唯一的读取方和状态持有者。Plugin Manager 直接订阅它：未完成的读取不是空成功，首次错误提供重试，设置不可用有明确提示，刷新失败时保留上次的配置卡片并显示错误。Gateway 现有的心跳配置仍负责部署时序控制。
++
++## 考虑过的替代方案
++
++**把已准入的远程页面视为 loopback。** 这会授予无关的本地专属行为，例如打开 Host 设置文档。独立的持久化策略保留这些限制。
++
++**在部署插件中保留第二份设置镜像或心跳实现。** 现有持有者已经提供所需读取状态与时序控制。第二份实现会重复状态、生命周期和失败处理。
++
++## 后果
++
++令牌认证与远程设置保持独立选择，两种认证模式都必须执行请求信任检查。任何一个设置都不能推断或验证网络准入。部署方必须观察实际反向代理入口及重连负载；本地测试和浏览器加载不能证明外部策略有效。
 diff --git a/packages/api/gateway/README.md b/packages/api/gateway/README.md
-index 1460f5a270..c84fd9b72a 100644
+index 1460f5a27062ffcac09c68358dc7b186241a1baa..c84fd9b72a85aeaea9d3f5798dff362b29f9db45 100644
 --- a/packages/api/gateway/README.md
 +++ b/packages/api/gateway/README.md
 @@ -47,7 +47,7 @@ Each unary call checks positional arity, constructs the descriptor's exact named
@@ -12,7 +78,7 @@ index 1460f5a270..c84fd9b72a 100644
  `ctx.remote.$stream()` returns a single-consumer `RemoteStream` spanning physical carrier generations. It permits one immediate retry while the Host remains available, otherwise waits for the next connected Host generation, and annotates each item with its physical generation. The domain consumer validates and accepts each generation's opening value; business and protocol failures remain terminal. Every terminal failure leaves this face as a `RemoteError`, including exhausted carrier retries and a generation that ends before its opening value, so a stream consumer discriminates the same way a unary caller does. `RemoteStreamCarrierError` names a retryable physical loss and reaches a domain only as the `carrierFailed` callback argument, never as a terminal outcome. `RemoteSnapshotStream` adds one opening snapshot followed by deltas. `RemoteJournalStream` adds follow-before-page opening, pagination, reconnect catch-up, and gap repair over domain-defined inclusive entry ranges; it removes complete duplicates and rejects gaps, inverted ranges, and partial overlaps. A domain may also carry cursorless notifications: they never advance or repair the durable cursor, and notifications received during gap repair publish only after the replacement page commits. If a newer generation supersedes that repair, held notifications from the superseded generation are discarded with its page. Disposing any stream cancels its requests and resolves after the active iterator is fully stopped.
 
 diff --git a/packages/api/gateway/README.zh.md b/packages/api/gateway/README.zh.md
-index 79ed379faa..bc96cf761a 100644
+index 79ed379faad8498cfdf249a0accb437f6d5f98e3..bc96cf761adf3ffba3b034a2fd2c7aeac6329f0d 100644
 --- a/packages/api/gateway/README.zh.md
 +++ b/packages/api/gateway/README.zh.md
 @@ -47,7 +47,7 @@ Host 组合可通过 `registerRemoteEvents()` 注册唯一的应用事件 source
@@ -25,7 +91,7 @@ index 79ed379faa..bc96cf761a 100644
  `ctx.remote.$stream()` 返回跨越多个物理载体代次的单消费方 `RemoteStream`。Host 仍在线时，它允许一次立即重试；Host 离线时，它等待下一代连接，并为每个流项标注物理代次。领域消费方校验并接受各代次的 opening value；业务与协议错误仍然终止流。一切终态失败离开本面时都是 `RemoteError`，包括重试耗尽和在 opening value 之前就结束的代次，因此流消费方与一元调用方用同一种方式判别。`RemoteStreamCarrierError` 命名的是可重试的物理丢失，它只作为 `carrierFailed` 回调参数到达领域，绝不作为终态结果。`RemoteSnapshotStream` 在此之上规定每代由一个初始快照和后续 delta 组成。`RemoteJournalStream` 基于领域提供的 entry 闭区间提供 follow-before-page、分页、重连追赶与缺口修复；它丢弃完整重复项，并拒绝缺口、倒置区间和部分重叠。领域还可以携带无 cursor 的通知：通知绝不推进或修复持久 cursor，在缺口修复期间收到的通知只会在 replacement page 提交后发布。若更新代次取代该修复，旧代次 held notification 会与其 page 一同丢弃。对任一种流执行 dispose（资源释放）时，系统会取消该流的请求，并在活动 iterator 完全停止后完成资源释放。
 
 diff --git a/packages/api/gateway/src/client/index.ts b/packages/api/gateway/src/client/index.ts
-index 01784c9d68..9fdd73633a 100644
+index 01784c9d68ec8e7943b48bf00727dacba649566e..9fdd73633a38e874a257f8554fe6b3e2a402caa7 100644
 --- a/packages/api/gateway/src/client/index.ts
 +++ b/packages/api/gateway/src/client/index.ts
 @@ -119,6 +119,8 @@ export interface RemoteHostFacts {
@@ -51,7 +117,7 @@ index 01784c9d68..9fdd73633a 100644
      return this.hostFacts
    }
 diff --git a/packages/client/connection/README.md b/packages/client/connection/README.md
-index f72dd40db4..500d05b88d 100644
+index f72dd40db4c6414c368e039300198151cf2bd96a..500d05b88d9f920bcc7cba4306ea13dff3d4c789 100644
 --- a/packages/client/connection/README.md
 +++ b/packages/client/connection/README.md
 @@ -34,7 +34,11 @@ The browser uses HTTP POST for Remote unary calls. API Gateway owns the `/api/re
@@ -68,7 +134,7 @@ index f72dd40db4..500d05b88d 100644
  The cookie signing secret is the owner-scoped `client-connection/browser-session` grant record in `ctx.credentials`. The local provider persists it in `$DSH_HOME/.credentials.yaml`; `BrowserAuth` loads or creates the record during Connection activation and retains the secret in memory, so request authentication is synchronous. Deleting or replacing the record takes effect on the next Connection activation. Cookies carry an absolute issue/expiry interval, defaulting to 30 days through `cookieMaxAgeDays`, and bind the normalized hostname plus port in both their deterministic name and signed payload. They are host-only, `Path=/`, `HttpOnly`, and `SameSite=Strict`; they deliberately omit `Secure` because the shipped server uses loopback HTTP.
 
 diff --git a/packages/client/connection/README.zh.md b/packages/client/connection/README.zh.md
-index 4644dfb230..25eb0d6a5f 100644
+index 4644dfb23074338bdd5888d20e0f0115811115d8..25eb0d6a5fe5f3f1bdf171442db2dc9120adee7a 100644
 --- a/packages/client/connection/README.zh.md
 +++ b/packages/client/connection/README.zh.md
 @@ -34,7 +34,11 @@ kind: "package-reference"
@@ -85,7 +151,7 @@ index 4644dfb230..25eb0d6a5f 100644
  cookie 签名密钥是 `ctx.credentials` 中由 `client-connection/browser-session` 拥有的 grant 记录。本地提供方把它持久化到 `$DSH_HOME/.credentials.yaml`；`BrowserAuth` 在 Connection 激活期间加载或创建该记录，并把密钥留在内存中，因此请求认证同步执行。删除或替换该记录会在下一次 Connection 激活时生效。cookie 携带绝对签发与过期区间，`cookieMaxAgeDays` 默认设为 30 天，并在确定性名称与签名 payload 中同时绑定规范化 hostname 和 port。它是 host-only、`Path=/`、`HttpOnly`、`SameSite=Strict`；随附服务器使用 loopback HTTP，因此刻意不设置 `Secure`。
 
 diff --git a/packages/client/connection/src/client/index.ts b/packages/client/connection/src/client/index.ts
-index e9d80a64f4..cdbb58cb71 100644
+index e9d80a64f4e622939b60af70a4cdd785d47e53ea..cdbb58cb714d45d045fc9424752c80e0e3809db0 100644
 --- a/packages/client/connection/src/client/index.ts
 +++ b/packages/client/connection/src/client/index.ts
 @@ -110,6 +110,7 @@ export interface ClientTransportHooks {
@@ -140,7 +206,7 @@ index e9d80a64f4..cdbb58cb71 100644
      recovery: resolveConnectionConfig(globals.__DSH_CONNECTION_RECOVERY__),
      ...(pageLocation === undefined ? {} : { location: pageLocation }),
 diff --git a/packages/client/connection/src/index.ts b/packages/client/connection/src/index.ts
-index 7a4457e375..9095f765ee 100644
+index 7a4457e3754ce42568e6acbc5d8685565d8b9982..9095f765ee3d84d0a5533a26d6dd3330e1668c36 100644
 --- a/packages/client/connection/src/index.ts
 +++ b/packages/client/connection/src/index.ts
 @@ -96,6 +96,10 @@ export interface ConnectionConfig {
@@ -179,7 +245,7 @@ index 7a4457e375..9095f765ee 100644
      const fetchHandler = connection.createSharedFetchHandler(API_PATH)
      const route: WebRoute = {
 diff --git a/packages/client/connection/src/rpc-host.ts b/packages/client/connection/src/rpc-host.ts
-index d74734e132..1eda507099 100644
+index d74734e1326bd84553aac811218070cd9a7c6da3..1eda507099b910296c8e1cb5e01c72fd3ea39064 100644
 --- a/packages/client/connection/src/rpc-host.ts
 +++ b/packages/client/connection/src/rpc-host.ts
 @@ -65,12 +65,12 @@ export class HostConnectionService extends Service implements HostConnectionHand
@@ -226,7 +292,7 @@ index d74734e132..1eda507099 100644
 
    /**
 diff --git a/packages/client/connection/src/rpc.ts b/packages/client/connection/src/rpc.ts
-index 9474d72c36..1bd723539c 100644
+index 9474d72c36e73888ef2351fe7bd602e03d7c8b7e..1bd723539c24eafb254097ab60355dad1da9d4da 100644
 --- a/packages/client/connection/src/rpc.ts
 +++ b/packages/client/connection/src/rpc.ts
 @@ -184,7 +184,8 @@ export interface HostConnectionHandle {
@@ -248,38 +314,8 @@ index 9474d72c36..1bd723539c 100644
     * @param baseUrl - clean canonical browser origin.
     * @returns root URL accepted by {@link authorizeIndex} for initial login.
     */
-diff --git a/packages/client/connection/tests/client-apply.client.spec.ts b/packages/client/connection/tests/client-apply.client.spec.ts
-index 084f037135..b5a0940353 100644
---- a/packages/client/connection/tests/client-apply.client.spec.ts
-+++ b/packages/client/connection/tests/client-apply.client.spec.ts
-@@ -131,7 +131,24 @@ describe('connection client apply', () => {
-
-   it('reports non-loopback page authority through the connection handle', async () => {
-     ;(globalThis as Win).location = { hostname: '192.0.2.20' }
--    expect((await mount()).isLoopback).toBe(false)
-+    const handle = await mount()
-+    expect(handle.isLoopback).toBe(false)
-+    expect(handle.settingsPersistence).toBe('memory')
-+  })
-+
-+  it('grants remote settings without changing page locality', async () => {
-+    vi.stubGlobal('location', { hostname: 'harness.internal' })
-+    vi.stubGlobal('__DSH_REMOTE_SETTINGS_ACCESS__', 'read-write')
-+    const handle = await mount()
-+    expect(handle.isLoopback).toBe(false)
-+    expect(handle.settingsPersistence).toBe('host')
-+  })
-+
-+  it('rejects malformed remote settings bootstrap values', () => {
-+    vi.stubGlobal('__DSH_REMOTE_SETTINGS_ACCESS__', true)
-+    const ctx = new Context()
-+    expect(() => { apply(ctx) }).toThrow('remoteSettingsAccess must be none or read-write')
-+    expect(ctx.get('connection')).toBeUndefined()
-   })
-
-   it('requires one generation source and ignores a stale source disposer', async () => {
 diff --git a/packages/client/ui-plugin-manager/README.md b/packages/client/ui-plugin-manager/README.md
-index e7128dd214..7b69bbc7b6 100644
+index e7128dd2146cc0553ab36fdef5c31470be7877f2..7b69bbc7b64723f90ce0ae222089012e74bf4002 100644
 --- a/packages/client/ui-plugin-manager/README.md
 +++ b/packages/client/ui-plugin-manager/README.md
 @@ -45,6 +45,8 @@ A row's switch on the bundle's page calls `pluginManager.setPluginEnabled`, whic
@@ -292,7 +328,7 @@ index e7128dd214..7b69bbc7b6 100644
 
  ```tsx ignore-check
 diff --git a/packages/client/ui-plugin-manager/README.zh.md b/packages/client/ui-plugin-manager/README.zh.md
-index ff7706f1d9..2154a1d5aa 100644
+index ff7706f1d9747f553bf91f45a76fa5f50472330d..2154a1d5aaf2075dd94c6a9d1d94fcf46ed1588b 100644
 --- a/packages/client/ui-plugin-manager/README.zh.md
 +++ b/packages/client/ui-plugin-manager/README.zh.md
 @@ -45,6 +45,8 @@ Agent Teams、Agent Teams Web UI 和 Auto Authorization Review 三个包使用
@@ -305,7 +341,7 @@ index ff7706f1d9..2154a1d5aa 100644
 
  ```tsx ignore-check
 diff --git a/packages/client/ui-plugin-manager/package.json b/packages/client/ui-plugin-manager/package.json
-index a999a0c537..10cd3d9fa7 100644
+index a999a0c537edeeddd09e36290d6c84b42fd48207..10cd3d9fa78d778e68281a385356825a9e76e2a7 100644
 --- a/packages/client/ui-plugin-manager/package.json
 +++ b/packages/client/ui-plugin-manager/package.json
 @@ -31,6 +31,7 @@
@@ -325,7 +361,7 @@ index a999a0c537..10cd3d9fa7 100644
      "@deepseek-ai/dsh-plugin-manager": "workspace:^",
      "@testing-library/react": "^16.1.0",
 diff --git a/packages/client/ui-plugin-manager/src/client/PluginManagerPage.tsx b/packages/client/ui-plugin-manager/src/client/PluginManagerPage.tsx
-index a7cec19607..cedf8a21d4 100644
+index a7cec1960717e1a824f9f133f8f132c440ed3200..cedf8a21d4160c85dd1d4d24a505ef1ab7598af0 100644
 --- a/packages/client/ui-plugin-manager/src/client/PluginManagerPage.tsx
 +++ b/packages/client/ui-plugin-manager/src/client/PluginManagerPage.tsx
 @@ -17,7 +17,8 @@ import {
@@ -383,7 +419,7 @@ index a7cec19607..cedf8a21d4 100644
              <>
                {renderGroup('official', t('officialTitle'), officialCards)}
 diff --git a/packages/client/ui-plugin-manager/src/client/index.ts b/packages/client/ui-plugin-manager/src/client/index.ts
-index 1e2c9a60b1..b037a01676 100644
+index 1e2c9a60b1917563fe66b7b6308344f69ed51ac9..b037a01676ab19c1486b1f9bcb601e6f28025c82 100644
 --- a/packages/client/ui-plugin-manager/src/client/index.ts
 +++ b/packages/client/ui-plugin-manager/src/client/index.ts
 @@ -17,6 +17,7 @@ import type {} from '@deepseek-ai/dsh-client-ui-sidebar/client'
@@ -425,7 +461,7 @@ index 1e2c9a60b1..b037a01676 100644
        'plugins.item': { kind: 'list', scope: 'root' },
        'plugins.bundle.config': { kind: 'keyed', scope: 'root' },
 diff --git a/packages/client/ui-plugin-manager/src/client/locales.ts b/packages/client/ui-plugin-manager/src/client/locales.ts
-index 63071a5cb7..0b035f3017 100644
+index 63071a5cb72a818632deb1f66b631f5804b98384..0b035f3017f8c2ffe6fcf1d9edf7ede03b8ee568 100644
 --- a/packages/client/ui-plugin-manager/src/client/locales.ts
 +++ b/packages/client/ui-plugin-manager/src/client/locales.ts
 @@ -8,6 +8,8 @@ export const zh = {
@@ -446,116 +482,8 @@ index 63071a5cb7..0b035f3017 100644
    retry: 'Retry',
    refresh: 'Refresh',
    empty: 'No plugins are installed yet.',
-diff --git a/packages/client/ui-plugin-manager/tests/browser-plugin.client.spec.tsx b/packages/client/ui-plugin-manager/tests/browser-plugin.client.spec.tsx
-index af7da41774..3ff2c13b10 100644
---- a/packages/client/ui-plugin-manager/tests/browser-plugin.client.spec.tsx
-+++ b/packages/client/ui-plugin-manager/tests/browser-plugin.client.spec.tsx
-@@ -6,6 +6,7 @@ import { LocaleRuntime } from '@deepseek-ai/dsh-client-locale/client'
- import { SlotRegistry } from '@deepseek-ai/dsh-client-ui-renderer/client'
- import { resolveSlotLabel } from '@deepseek-ai/dsh-client-ui-slots'
- import { TestRemote, usePinnedBrowserLanguages } from '@deepseek-ai/dsh-client-test-runtime'
-+import { apply as settingsApply, inject as settingsInject } from '@deepseek-ai/dsh-client-ui-settings/client'
- import { apply, inject, NS, PANEL_ID } from '../src/client/index.ts'
- import { PluginManagerPage } from '../src/client/PluginManagerPage.tsx'
- import { PluginsPanelIcon } from '../src/client/PluginsPanelIcon.tsx'
-@@ -28,12 +29,14 @@ async function bench() {
-   new LocaleHolder(ctx)
-   const list = vi.fn(() => Promise.resolve({ ok: true as const, value: { entries: [], managementAvailable: true } }))
-   const remote = new TestRemote(ctx, {
-+    settings: { describe: vi.fn(async () => ({ ok: true, value: { namespaces: [], writable: true, hasDocument: true } })) },
-     pluginInventory: { list },
-     pluginManager: {
-       listBundles: vi.fn(() => Promise.resolve({ ok: true as const, value: [] })),
-       listPlugins: vi.fn(() => Promise.resolve({ ok: true as const, value: [] })),
-     },
-   })
-+  await ctx.plugin({ apply: settingsApply, inject: settingsInject }).await()
-   return { ctx, slots: ctx.get('slots') as SlotRegistry, locale, list, remote }
- }
-
-@@ -53,7 +56,7 @@ describe('ui-plugin-manager browser plugin', () => {
-   })
-
-   it('declares only the services the page and its Remote methods use', () => {
--    expect(inject).toEqual(['slots', 'locale', 'remote', 'remote.pluginManager', 'remote.pluginInventory'])
-+    expect(inject).toEqual(['slots', 'locale', 'remote', 'remote.pluginManager', 'remote.pluginInventory', 'settingsScope'])
-   })
-
-   it('registers the sidebar entry and its page, which reads the Host only once rendered and follows Host changes', async () => {
-diff --git a/packages/client/ui-plugin-manager/tests/components.client.spec.tsx b/packages/client/ui-plugin-manager/tests/components.client.spec.tsx
-index bca0c579da..17991e1f7d 100644
---- a/packages/client/ui-plugin-manager/tests/components.client.spec.tsx
-+++ b/packages/client/ui-plugin-manager/tests/components.client.spec.tsx
-@@ -8,6 +8,7 @@ import type { ReactNode } from 'react'
- import { PluginManagerPage } from '../src/client/PluginManagerPage.tsx'
- import type { PluginManagerPageProps } from '../src/client/PluginManagerPage.tsx'
- import type { ConfigLedger } from '../src/client/config-ledger.ts'
-+import type { SettingsMirrorSnapshot } from '@deepseek-ai/dsh-client-ui-settings/client'
- import { rowKey, type InstallState, type PackageRow, type PackageView, type PluginManagerState } from '../src/client/manager-store.ts'
- import { en, zh, type PluginManagerLocaleKey } from '../src/client/locales.ts'
-
-@@ -60,7 +61,11 @@ const NO_CONFIG: ConfigLedger = { items: [], bundles: new Set(), rows: new Set()
- function renderTab(state: Partial<PluginManagerState> = {}, config: Partial<ConfigLedger> = {}, bodies: SlotBodies = {}) {
-   const store = createSnapshotStore<PluginManagerState>({ ...READY, ...state })
-   const ledger = createSnapshotStore<ConfigLedger>({ ...NO_CONFIG, ...config })
-+  const settings = createSnapshotStore<SettingsMirrorSnapshot>({
-+    status: 'ready', view: { namespaces: [], writable: true, hasDocument: true }, error: null,
-+  })
-   const actions = {
-+    retrySettings: vi.fn(),
-     ensure: vi.fn(),
-     refresh: vi.fn(),
-     openInstall: vi.fn(),
-@@ -85,12 +90,14 @@ function renderTab(state: Partial<PluginManagerState> = {}, config: Partial<Conf
-     ...actions,
-     usePluginManager: bindSnapshotSelector(store),
-     useConfigLedger: bindSnapshotSelector(ledger),
-+    useSettings: bindSnapshotSelector(settings),
-     renderSlot: (name: string, owner: { view: 'summary' | 'page' }, opts: { only?: string; entryKey?: string }) =>
-       bodies[`${name}:${opts.only ?? opts.entryKey ?? ''}`]?.(owner.view) ?? null,
-   } as unknown as PluginManagerPageProps
-   const { rerender } = render(<PluginManagerPage {...props} />)
-   return {
-     store,
-+    settings,
-     actions,
-     set: (next: Partial<PluginManagerState>) => { act(() => { store.set({ ...store.getSnapshot(), ...next }) }) },
-     setLanguage: (dict: typeof en) => { rerender(<PluginManagerPage {...props} t={translate(dict)} />) },
-@@ -98,6 +105,32 @@ function renderTab(state: Partial<PluginManagerState> = {}, config: Partial<Conf
- }
-
- describe('PluginManagerPage', () => {
-+  it('distinguishes unresolved, unavailable, failed, empty and stale settings', () => {
-+    const { settings, actions } = renderTab()
-+    for (const status of ['idle', 'loading'] as const) {
-+      act(() => { settings.set({ status, view: undefined, error: null }) })
-+      expect(screen.queryByText(en.empty)).toBeNull()
-+      expect(screen.queryByRole('alert')).toBeNull()
-+    }
-+    act(() => { settings.set({ status: 'unavailable', view: undefined, error: null }) })
-+    expect(screen.getByText(en.settingsUnavailable)).toBeTruthy()
-+    expect(screen.queryByText(en.empty)).toBeNull()
-+    act(() => { settings.set({ status: 'idle', view: undefined, error: 'offline' }) })
-+    expect(screen.getByRole('alert').textContent).toContain('offline')
-+    fireEvent.click(screen.getByRole('button', { name: en.retry }))
-+    expect(actions.retrySettings).toHaveBeenCalledOnce()
-+    act(() => { settings.set({ status: 'ready', view: { namespaces: [], writable: true, hasDocument: true }, error: null }) })
-+    expect(screen.getByText(en.empty)).toBeTruthy()
-+    expect(screen.queryByRole('alert')).toBeNull()
-+  })
-+
-+  it('keeps the last configuration cards visible with a refresh error', () => {
-+    const { settings } = renderTab({}, { items: [{ id: 'bash', label: 'Shell' }] })
-+    act(() => { settings.set({ ...settings.getSnapshot(), error: 'refresh failed' }) })
-+    expect(screen.getByRole('button', { name: en.openDetail.replace('{name}', 'Shell') })).toBeTruthy()
-+    expect(screen.getByRole('alert').textContent).toContain('refresh failed')
-+    expect(screen.queryByRole('button', { name: en.retry })).toBeNull()
-+  })
-   it('asks the store once mounted and renders the loading, unavailable, error, and empty states', () => {
-     const { actions, set } = renderTab({ status: 'loading' })
-     expect(actions.ensure).toHaveBeenCalledTimes(1)
 diff --git a/packages/client/ui-plugin-manager/tsconfig.json b/packages/client/ui-plugin-manager/tsconfig.json
-index 3cd74d0ad4..1870a6dbc6 100644
+index 3cd74d0ad4d0638847277f751058d60acfc36d20..1870a6dbc66acf037fb6e9c528010e65ff7037ec 100644
 --- a/packages/client/ui-plugin-manager/tsconfig.json
 +++ b/packages/client/ui-plugin-manager/tsconfig.json
 @@ -38,6 +38,9 @@
@@ -568,21 +496,8 @@ index 3cd74d0ad4..1870a6dbc6 100644
      {
        "path": "../ui-slots"
      },
-diff --git a/packages/client/ui-settings-models/tests/apply.client.spec.ts b/packages/client/ui-settings-models/tests/apply.client.spec.ts
-index da1dd00f50..017c8c49b2 100644
---- a/packages/client/ui-settings-models/tests/apply.client.spec.ts
-+++ b/packages/client/ui-settings-models/tests/apply.client.spec.ts
-@@ -43,7 +43,7 @@ async function bench(isLoopback = true, mock = RemoteMock.create().load(remoteDe
-     settings: mock.remote.settings,
-   })
-   // The fixed Host facts the settings provider reads its persistence from.
--  remote.$host = { home: undefined, isLoopback }
-+  remote.$host = { home: undefined, isLoopback, settingsPersistence: isLoopback ? 'host' : 'memory' }
-   await ctx.plugin({ inject: [...settingsInject], apply: settingsApply }).await()
-   return { ctx, slots: ctx.get('slots') as SlotRegistry, locale, remote }
- }
 diff --git a/packages/client/ui-settings/README.md b/packages/client/ui-settings/README.md
-index 760b4a4567..39026e8a63 100644
+index 760b4a4567481b561ce319926149815119018177..39026e8a6367533aae6df8e16797386ef2026821 100644
 --- a/packages/client/ui-settings/README.md
 +++ b/packages/client/ui-settings/README.md
 @@ -94,7 +94,7 @@ None; this package neither assembles nor sends a provider request.
@@ -595,7 +510,7 @@ index 760b4a4567..39026e8a63 100644
  <a id="dev-note"></a>
  ### Dev Note
 diff --git a/packages/client/ui-settings/README.zh.md b/packages/client/ui-settings/README.zh.md
-index f8e2128d73..f2d6dd2a85 100644
+index f8e2128d734b650b7cd7a10c180f90ea01b77ab5..f2d6dd2a850df632f6e100cbc0765ed2feea152a 100644
 --- a/packages/client/ui-settings/README.zh.md
 +++ b/packages/client/ui-settings/README.zh.md
 @@ -94,7 +94,7 @@ kind: "package-reference"
@@ -608,7 +523,7 @@ index f8e2128d73..f2d6dd2a85 100644
  <a id="dev-note"></a>
  ### 开发备注
 diff --git a/packages/client/ui-settings/src/client/index.ts b/packages/client/ui-settings/src/client/index.ts
-index d595952c3c..6d3a696a8a 100644
+index d595952c3c058066e83c15e9e16b72bdd632cbb8..6d3a696a8a51bae9a5ad8efef0631d404a042547 100644
 --- a/packages/client/ui-settings/src/client/index.ts
 +++ b/packages/client/ui-settings/src/client/index.ts
 @@ -55,7 +55,7 @@ export function apply(ctx: Context): void {
@@ -621,7 +536,7 @@ index d595952c3c..6d3a696a8a 100644
    ctx.effect(() => {
      const disposers = [
 diff --git a/packages/client/ui-settings/src/client/settings-mirror.ts b/packages/client/ui-settings/src/client/settings-mirror.ts
-index d26f0b8c94..a95f208d16 100644
+index d26f0b8c94b3d69239fec5c9fc7109181003b81b..a95f208d1687c3b4d60a6ebb32c99180912e0cfb 100644
 --- a/packages/client/ui-settings/src/client/settings-mirror.ts
 +++ b/packages/client/ui-settings/src/client/settings-mirror.ts
 @@ -26,7 +26,7 @@ export interface SettingsDescribeView {
@@ -633,100 +548,3 @@ index d26f0b8c94..a95f208d16 100644
     * later failed refreshes (the held view keeps serving); `idle` means no
     * answer is held and no read is running, so `ensure` will start one.
     */
-diff --git a/packages/client/ui-settings/tests/plugin.client.spec.ts b/packages/client/ui-settings/tests/plugin.client.spec.ts
-index 9d5d063dbd..cade4024eb 100644
---- a/packages/client/ui-settings/tests/plugin.client.spec.ts
-+++ b/packages/client/ui-settings/tests/plugin.client.spec.ts
-@@ -6,16 +6,27 @@ import { SettingsSchemaService } from '../src/client/schema.ts'
- import { SettingsScopeBinder } from '../src/client/settings-scope.ts'
- import { apply as hostApply } from '../src/index.ts'
-
--function bench() {
-+function bench(persistence: 'host' | 'memory' = 'host', isLoopback = true) {
-   const describeCall = vi.fn().mockResolvedValue({
-     ok: true, value: { writable: true, hasDocument: true, namespaces: [] },
-   })
-   const ctx = new Context()
-   const remote = new TestRemote(ctx, { settings: { describe: describeCall } })
-+  remote.$host = { home: undefined, isLoopback, settingsPersistence: persistence }
-   return { ctx, describeCall, remote, fiber: ctx.plugin({ inject: [...inject], apply }) }
- }
-
- describe('settings domain base plugin', () => {
-+  it.each(['host', 'memory'] as const)('uses explicit %s persistence on a non-loopback page', async (persistence) => {
-+    const { ctx, describeCall, fiber } = bench(persistence, false)
-+    try {
-+      await fiber.await()
-+      const binder = ctx.get('settingsScope') as SettingsScopeBinder
-+      await binder.describe().ensure()
-+      expect(binder.describe().getSnapshot().status).toBe(persistence === 'host' ? 'ready' : 'unavailable')
-+      expect(describeCall).toHaveBeenCalledTimes(persistence === 'host' ? 1 : 0)
-+    } finally { await fiber.dispose() }
-+  })
-   it('keeps the host Loader entry inert', () => {
-     expect(hostApply).not.toThrow()
-   })
-diff --git a/packages/client/ui-theme/tests/apply.client.spec.ts b/packages/client/ui-theme/tests/apply.client.spec.ts
-index 584aae2719..a9fb250f01 100644
---- a/packages/client/ui-theme/tests/apply.client.spec.ts
-+++ b/packages/client/ui-theme/tests/apply.client.spec.ts
-@@ -51,7 +51,7 @@ async function bench(isLoopback = true) {
-     return Promise.resolve({ ok: true as const, value: namespace() })
-   })
-   const events = new TestRemote(ctx, { settings: { describe, mutate } })
--  events.$host = { home: undefined, isLoopback }
-+  events.$host = { home: undefined, isLoopback, settingsPersistence: isLoopback ? 'host' : 'memory' }
-   await ctx.plugin({ inject: [...settingsInject], apply: settingsApply }).await()
-   return {
-     ctx, slots: ctx.get('slots') as SlotRegistry, locale, describe, mutate, events,
-diff --git a/packages/client/ui-workspace/tests/host-home-staleness.client.spec.tsx b/packages/client/ui-workspace/tests/host-home-staleness.client.spec.tsx
-index 45f7f2c594..e92a8635da 100644
---- a/packages/client/ui-workspace/tests/host-home-staleness.client.spec.tsx
-+++ b/packages/client/ui-workspace/tests/host-home-staleness.client.spec.tsx
-@@ -69,7 +69,7 @@ describe('Host home in the assembled browsing region', () => {
-     // First render precedes the ready frame: the shell mounts while the carrier
-     // is still handshaking, so the Host reports no home yet.
-     const { runtime, remote } = await bench()
--    remote.$host = { home: undefined, isLoopback: true }
-+    remote.$host = { home: undefined, isLoopback: true, settingsPersistence: 'host' }
-     runtime.renderRoot()
-     vi.useFakeTimers()
-     try {
-@@ -79,7 +79,7 @@ describe('Host home in the assembled browsing region', () => {
-
-       // The ready frame lands: `$host.home` now answers, and the generation is
-       // announced through the reset every consumer already listens to.
--      remote.$host = { home: '/home/u', isLoopback: true }
-+      remote.$host = { home: '/home/u', isLoopback: true, settingsPersistence: 'host' }
-       act(() => { runtime.ctx.emit('connection/reset') })
-       openHoverCard()
-
-diff --git a/packages/test-support/client-runtime/src/remote.ts b/packages/test-support/client-runtime/src/remote.ts
-index 66e66770dd..c3463169c3 100644
---- a/packages/test-support/client-runtime/src/remote.ts
-+++ b/packages/test-support/client-runtime/src/remote.ts
-@@ -30,7 +30,9 @@ export class TestRemote {
-    * Fixed Host facts mirrored from the production `ctx.remote.$host`. Plain
-    * mutable field: a spec assigns it to script a non-loopback or homed Host.
-    */
--  $host: { home: string | undefined; isLoopback: boolean } = { home: undefined, isLoopback: true }
-+  $host: { home: string | undefined; isLoopback: boolean; settingsPersistence: 'host' | 'memory' } = {
-+    home: undefined, isLoopback: true, settingsPersistence: 'host',
-+  }
-
-   /**
-    * Register the double as `ctx.remote`, plus one service per scripted
-diff --git a/pnpm-lock.yaml b/pnpm-lock.yaml
-index 13ab4ef874..c0fa3e09f2 100644
---- a/pnpm-lock.yaml
-+++ b/pnpm-lock.yaml
-@@ -3746,6 +3746,9 @@ importers:
-       '@deepseek-ai/dsh-client-ui-renderer':
-         specifier: workspace:^
-         version: link:../ui-renderer
-+      '@deepseek-ai/dsh-client-ui-settings':
-+        specifier: workspace:^
-+        version: link:../ui-settings
-       '@deepseek-ai/dsh-client-ui-sidebar':
-         specifier: workspace:^
-         version: link:../ui-sidebar
